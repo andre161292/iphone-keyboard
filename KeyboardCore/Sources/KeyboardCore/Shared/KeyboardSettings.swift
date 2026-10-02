@@ -3,7 +3,15 @@ import Foundation
 /// User preferences shared between the host app and the keyboard extension via the app group.
 public final class KeyboardSettings: @unchecked Sendable {
 
-    public static let appGroup = "group.de.codext.umlaut"
+    /// The app group shared by the host app and the extension. Sideloading tools (AltStore,
+    /// SideStore) re-sign under the user's own team, which needs a group of its own
+    /// (`group.de.codext.umlaut.<TEAMID>`); they list the group they granted under
+    /// `ALTAppGroups` in each bundle's Info.plist.
+    public static let appGroup: String = {
+        let base = "group.de.codext.umlaut"
+        let granted = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String]
+        return granted?.first { $0.hasPrefix(base) } ?? base
+    }()
     public static let shared = KeyboardSettings(defaults: UserDefaults(suiteName: appGroup) ?? .standard)
 
     public enum Theme: String, CaseIterable, Sendable, Identifiable {

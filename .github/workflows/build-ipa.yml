@@ -1,0 +1,73 @@
+# Builds an unsigned Umlaut.ipa for sideloading (SideStore, AltStore, Sideloadly, …), which
+# re-sign it with the user's own Apple ID. The app and the keyboard extension are ad-hoc signed
+# only to carry their entitlements (the app group) into the re-signing tool.
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen xcbeautify
+          xcodegen generate
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Umlaut.xcodeproj \
+            -scheme Umlaut \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | xcbeautify --renderer github-actions
+
+      - name: Sign ad-hoc with entitlements
+        run: |
+          APP=build/DerivedData/Build/Products/Release-iphoneos/Umlaut.app
+          find "$APP" -name '*.framework' -type d -print0 | xargs -0 -r -n1 codesign --force --sign -
+          codesign --force --sign - --entitlements UmlautKeyboard/UmlautKeyboard.entitlements \
+            "$APP/PlugIns/UmlautKeyboard.appex"
+          codesign --force --sign - --entitlements Umlaut/Umlaut.entitlements "$APP"
+          codesign -d --entitlements - "$APP/PlugIns/UmlautKeyboard.appex"
+
+      - name: Package IPA
+        run: |
+          mkdir -p dist/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/Umlaut.app dist/Payload/
+          (cd dist && zip -qry Umlaut.ipa Payload)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Umlaut-ipa
+          path: dist/Umlaut.ipa
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/Umlaut.ipa --clobber
