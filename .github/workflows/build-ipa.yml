@@ -45,10 +45,16 @@ jobs:
       - name: Sign ad-hoc with entitlements
         run: |
           APP=build/DerivedData/Build/Products/Release-iphoneos/Umlaut.app
+          GROUP="$(xcodebuild -project Umlaut.xcodeproj -target Umlaut -configuration Release \
+            -showBuildSettings | awk -F' = ' '$1 ~ /^ *APP_GROUP$/ { print $2 }')"
+          [[ -n "$GROUP" ]] || { echo "APP_GROUP not found in build settings" >&2; exit 1; }
+          echo "App group: $GROUP"
+          sed "s/\$(APP_GROUP)/$GROUP/" UmlautKeyboard/UmlautKeyboard.entitlements > "$RUNNER_TEMP/keyboard.entitlements"
+          sed "s/\$(APP_GROUP)/$GROUP/" Umlaut/Umlaut.entitlements > "$RUNNER_TEMP/app.entitlements"
           find "$APP" -name '*.framework' -type d -print0 | xargs -0 -r -n1 codesign --force --sign -
-          codesign --force --sign - --entitlements UmlautKeyboard/UmlautKeyboard.entitlements \
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/keyboard.entitlements" \
             "$APP/PlugIns/UmlautKeyboard.appex"
-          codesign --force --sign - --entitlements Umlaut/Umlaut.entitlements "$APP"
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/app.entitlements" "$APP"
           codesign -d --entitlements - "$APP/PlugIns/UmlautKeyboard.appex"
 
       - name: Package IPA

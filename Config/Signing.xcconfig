@@ -1,0 +1,10 @@
+// Signing team and identifiers shared by every target.
+//
+// To build under your own Apple ID, copy Signing.local.xcconfig.example to
+// Signing.local.xcconfig (git-ignored) and set your team and prefix there.
+
+DEVELOPMENT_TEAM = STSYBH724K
+APP_ID_PREFIX = de.codext.umlaut
+APP_GROUP = group.$(APP_ID_PREFIX)
+
+#include? "Signing.local.xcconfig"

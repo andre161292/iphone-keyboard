@@ -16,7 +16,6 @@ CONFIG="Debug"
 DEVICE=""
 LAUNCH=0
 DERIVED="$ROOT/build/DerivedData-device"
-BUNDLE_ID="de.codext.umlaut"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -95,6 +94,7 @@ fi
 
 APP="$DERIVED/Build/Products/$CONFIG-iphoneos/Umlaut.app"
 [[ -d "$APP" ]] || { echo "Build product not found at $APP" >&2; exit 1; }
+BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
 
 # --- install ---------------------------------------------------------------
 echo "==> Installing $APP"

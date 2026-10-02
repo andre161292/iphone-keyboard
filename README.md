@@ -50,6 +50,28 @@ xcrun simctl spawn booted defaults write -g AppleKeyboards -array \
   "de.codext.umlaut.keyboard" "de_DE@sw=QWERTZ-German;hw=Automatic" "emoji@sw=Emoji"
 ```
 
+## Signing
+
+### Your own Apple ID
+
+The team and identifiers live in `Config/Signing.xcconfig`. To sign with your own Apple ID (a free
+Personal Team works; apps then expire after 7 days), override them in a git-ignored local file and
+regenerate the project:
+
+```sh
+cp Config/Signing.local.xcconfig.example Config/Signing.local.xcconfig   # set DEVELOPMENT_TEAM, APP_ID_PREFIX
+xcodegen generate
+scripts/install_device.sh
+```
+
+`APP_ID_PREFIX` becomes the app's bundle ID, `APP_ID_PREFIX.keyboard` the extension's and
+`group.APP_ID_PREFIX` the shared app group.
+
+### Sideloading
+
+The `Build IPA` GitHub workflow builds an unsigned `Umlaut.ipa` (artifact on every push to `main`,
+release asset on `v*` tags) for SideStore or AltStore, which re-sign it under your Apple ID.
+
 ## Suggestion strip
 
 `[✦] [clipboard]   word | WORD | word   [DE] [hide]` – every action exists once and is one tap

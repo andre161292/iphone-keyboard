@@ -8,7 +8,10 @@ import KeyboardCore
 @MainActor
 final class SettingsStore: ObservableObject {
 
-    private static let extensionBundleID = "de.codext.umlaut.keyboard"
+    /// Read from the embedded extension, so it follows `APP_ID_PREFIX` and any re-signing tool.
+    private static let extensionBundleID = Bundle.main.builtInPlugInsURL
+        .flatMap { Bundle(url: $0.appendingPathComponent("UmlautKeyboard.appex"))?.bundleIdentifier }
+        ?? (Bundle.main.bundleIdentifier ?? "de.codext.umlaut") + ".keyboard"
     private static let fullAccessKey = "fullAccessConfirmed"
     private static let installedKeyboardsKey = "AppleKeyboards"
 

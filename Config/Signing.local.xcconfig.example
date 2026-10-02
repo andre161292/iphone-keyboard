@@ -1,0 +1,6 @@
+// Your Team ID: Xcode > Settings > Accounts > your Apple ID > Team ("Personal Team" works).
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Must be unique to you; the app is APP_ID_PREFIX, the keyboard APP_ID_PREFIX.keyboard and the
+// app group group.APP_ID_PREFIX.
+APP_ID_PREFIX = de.yourname.umlaut

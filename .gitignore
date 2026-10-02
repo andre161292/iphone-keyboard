@@ -27,3 +27,6 @@ Umlaut.xcodeproj/
 
 # macOS
 .DS_Store
+
+# Personal signing overrides
+Config/Signing.local.xcconfig
