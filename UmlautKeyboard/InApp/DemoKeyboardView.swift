@@ -38,6 +38,7 @@ final class DemoKeyboardView: UIInputView {
         }
         overrideUserInterfaceStyle = KeyboardTheme.interfaceStyle(for: settings)
         coordinator.needsGlobeKey = false
+        coordinator.onHeightChange = { [weak self] in self?.updateHeight() }
         coordinator.onDismiss = { [weak textView] in textView?.resignFirstResponder() }
         // Same route as the extension takes: the app handles its own URL and shows the settings tab.
         coordinator.onOpenSettings = { UIApplication.shared.open(AppURL.settings) }
@@ -73,9 +74,13 @@ final class DemoKeyboardView: UIInputView {
     /// Re-reads theme/accent/key size and the language settings.
     func settingsChanged() {
         overrideUserInterfaceStyle = KeyboardTheme.interfaceStyle(for: settings)
+        coordinator.willAppear()
+        updateHeight()
+    }
+
+    private func updateHeight() {
         let screen = window?.windowScene?.screen.bounds.size ?? UIScreen.main.bounds.size
         contentHeight = coordinator.updateEnvironment(traits: traitCollection, screenSize: screen)
-        coordinator.willAppear()
         applyHeight()
     }
 

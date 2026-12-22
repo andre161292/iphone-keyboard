@@ -31,6 +31,7 @@ final class KeyboardViewController: UIInputViewController {
             guard let self else { return }
             if let event { self.handleInputModeList(from: from, with: event) }
         }
+        coordinator.onHeightChange = { [weak self] in self?.updateHeight() }
         coordinator.onDismiss = { [weak self] in self?.dismissKeyboard() }
         coordinator.onOpenSettings = { [weak self] in self?.openApp(AppURL.settings) }
         coordinator.engineProvider = { language, completion in Self.loadEngine(language: language, completion) }

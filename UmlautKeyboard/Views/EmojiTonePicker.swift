@@ -1,7 +1,7 @@
 import UIKit
 import KeyboardCore
 
-/// The skin tones of one emoji in a bubble above it. The finger that opened it can slide onto a
+/// The skin tones of one emoji in a bubble above it (or below). The finger that opened it can slide onto a
 /// tone and let go; lifted where it was, the bubble stays for a tap. It covers the whole panel, so
 /// a tap anywhere else closes it.
 final class EmojiTonePicker: UIView {
@@ -27,7 +27,9 @@ final class EmojiTonePicker: UIView {
         let side = min(42, (bounds.height - Self.padding * 2 - 4) / CGFloat(rows), (bounds.width - Self.padding * 2 - 8) / CGFloat(columns)).rounded(.down)
         let size = CGSize(width: side * CGFloat(columns) + Self.padding * 2, height: side * CGFloat(rows) + Self.padding * 2)
         let x = min(max(cell.midX - size.width / 2, 4), bounds.width - size.width - 4)
-        let y = max(cell.minY - size.height - 4, 2)
+        // Below where there is no room above, so it doesn't open under the finger.
+        let above = cell.minY - size.height - 4, below = cell.maxY + 4
+        let y = above < 2 && below + size.height <= bounds.height - 2 ? below : max(above, 2)
         bubble.frame = CGRect(origin: CGPoint(x: x, y: min(y, bounds.height - size.height - 2)), size: size)
         bubble.backgroundColor = theme.popupBackground
         bubble.layer.cornerRadius = 12

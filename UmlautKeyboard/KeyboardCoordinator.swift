@@ -15,6 +15,13 @@ final class KeyboardCoordinator: NSObject {
     var hasFullAccess = true
     /// The AI features: model/key lookup and the requests behind the panel and the strip.
     let ai: AIAssistant
+    /// The keyboard needs another height: call `updateEnvironment` and apply what it returns.
+    var onHeightChange: (() -> Void)?
+    /// Types into the emoji search while it is open; `input` keeps the app's text.
+    private var searchInput: InputController?
+    private let searchText = SearchText()
+    /// Whoever gets the keys.
+    private var active: InputController { searchInput ?? input }
     /// What the panel's current request works on, captured when the panel opened.
     private var aiSource: AISource?
     /// The last text the assistant put into the document, for "Rückgängig".
@@ -121,6 +128,7 @@ final class KeyboardCoordinator: NSObject {
             // A late-arriving engine for a language we have since left is dropped.
             guard newValue == nil || newValue?.language == language else { return }
             input.engine = newValue
+            searchInput?.engine = newValue
             input.refresh()
         }
     }
@@ -128,6 +136,7 @@ final class KeyboardCoordinator: NSObject {
     /// Picks up personal-dictionary changes made by the other process (app ↔ extension) and
     /// language settings changed in the app.
     func willAppear() {
+        endEmojiSearch()
         input.engine?.user.reloadIfChanged()
         input.tapMap?.reloadIfChanged()
         input.forgetDocument()
@@ -296,19 +305,25 @@ final class KeyboardCoordinator: NSObject {
         isPhoneIdiom = traits.userInterfaceIdiom == .phone
         let h = KeyboardMetrics.heights(for: traits, screenSize: screenSize, keySize: settings.keySize,
                                          numberRow: settings.numberRow)
-        view.suggestionHeight = h.suggestions
+        let isLow = traits.userInterfaceIdiom == .phone && screenSize.width > screenSize.height
+        let strip = searchInput == nil ? h.suggestions : isLow ? EmojiSearchBar.lowHeight : EmojiSearchBar.fullHeight
+        view.suggestionHeight = strip
         view.grid.holdDelay = settings.longPressDelay
         view.apply(theme: KeyboardTheme.current(traits: traits, settings: settings, appearance: keyboardAppearance))
         refreshLayoutOptions()
         view.setNeedsLayout()     // metrics may have changed even when the options did not
-        return h.keys + h.suggestions
+        return h.keys + strip
     }
 
     func setFieldTraits(_ fieldTraits: FieldTraits) {
         input.traits = fieldTraits
-        view.grid.returnLabel = fieldTraits.returnLabel
-        view.grid.isReturnAccented = fieldTraits.returnIsAccented
+        updateReturnKey()
         refreshLayoutOptions()
+    }
+
+    private func updateReturnKey() {
+        view.grid.returnLabel = searchInput == nil ? input.traits.returnLabel : "Fertig"
+        view.grid.isReturnAccented = searchInput != nil || input.traits.returnIsAccented
     }
 
     func themeChanged() {
@@ -319,7 +334,7 @@ final class KeyboardCoordinator: NSObject {
 
     private func refreshLayoutOptions() {
         let options = LayoutOptions(needsGlobeKey: needsGlobeKey, showsEmojiKey: true,
-                                    isEmailOrURL: input.traits.isEmailOrURL, showsCommaKey: settings.commaKey,
+                                    isEmailOrURL: active.traits.isEmailOrURL, showsCommaKey: settings.commaKey,
                                     emojiOnCommaKey: settings.emojiOnCommaKey,
                                     language: language, showsLanguageName: settings.hasMultipleLanguages,
                                     germanUmlautKeys: settings.germanUmlautKeys,
@@ -344,9 +359,9 @@ final class KeyboardCoordinator: NSObject {
             lastGridSize = size; lastGridLayer = currentLayer; lastOptions = layoutOptions; lastMetrics = metrics
             let layout = KeyboardLayouts.layout(for: currentLayer, options: layoutOptions)
             view.grid.configure(layout: layout, metrics: metrics)
-            input.keyMap = view.grid.keyMap
-            input.refresh()     // the tap-map offsets depend on the key map
-            view.grid.shiftState = input.state.shift
+            active.keyMap = view.grid.keyMap
+            active.refresh()     // the tap-map offsets depend on the key map
+            view.grid.shiftState = active.state.shift
         }
     }
 }
@@ -355,6 +370,8 @@ final class KeyboardCoordinator: NSObject {
 
 extension KeyboardCoordinator: InputControllerDelegate {
     func inputController(_ c: InputController, didUpdate reported: InputUIState) {
+        // The app's text may change behind the emoji search; that shows once the search is over.
+        guard c === active else { return }
         if reported.layer != currentLayer {
             currentLayer = reported.layer
             view.grid.cancelAllTouches()
@@ -373,6 +390,7 @@ extension KeyboardCoordinator: InputControllerDelegate {
 
     func inputControllerRequestsGlobe(_ c: InputController) { onGlobe?() }
     func inputControllerRequestsEmoji(_ c: InputController) {
+        guard searchInput == nil else { endEmojiSearch(); return }
         // Reached from a hold on the comma key with the finger still down: the grid is about to be
         // hidden, so end its touches here rather than waiting for a lift it may never see.
         view.grid.cancelAllTouches()
@@ -384,41 +402,46 @@ extension KeyboardCoordinator: InputControllerDelegate {
 // MARK: - KeyGridDelegate
 
 extension KeyboardCoordinator: KeyGridDelegate {
-    var swipeTypingEnabled: Bool { settings.swipeTyping && input.traits.allowsSwipe && input.engine != nil }
+    var swipeTypingEnabled: Bool { settings.swipeTyping && active.traits.allowsSwipe && active.engine != nil }
     var keyPreviewEnabled: Bool { settings.keyPreview && isPhoneIdiom }
     var swipeTrailEnabled: Bool { settings.swipeTrail }
     var longPressNumbersEnabled: Bool { settings.longPressNumbers }
 
-    func keyGrid(_ grid: KeyGridView, didTap key: Key) { input.handle(key: key) }
-    func keyGrid(_ grid: KeyGridView, didTap key: Key, at point: CGPoint) { input.handle(key: key, touch: point) }
-    func keyGrid(_ grid: KeyGridView, didInsertAlternate text: String, for key: Key) { input.insertAlternate(text, for: key) }
+    func keyGrid(_ grid: KeyGridView, didTap key: Key) { keyGrid(grid, didTap: key, at: nil) }
+    func keyGrid(_ grid: KeyGridView, didTap key: Key, at point: CGPoint) { keyGrid(grid, didTap: key, at: Optional(point)) }
+    private func keyGrid(_ grid: KeyGridView, didTap key: Key, at point: CGPoint?) {
+        // There is nothing to send: the return key closes the emoji search.
+        if searchInput != nil, key.action == .newline { endEmojiSearch(); return }
+        active.handle(key: key, touch: point)
+    }
+    func keyGrid(_ grid: KeyGridView, didInsertAlternate text: String, for key: Key) { active.insertAlternate(text, for: key) }
     func keyGrid(_ grid: KeyGridView, didSwipe path: [CGPoint], keyMap: KeyMap) {
         keyGrid(grid, didSwipe: path, times: [], keyMap: keyMap)
     }
     func keyGrid(_ grid: KeyGridView, didSwipe path: [CGPoint], times: [TimeInterval], keyMap: KeyMap) {
         let fallback = path.last.flatMap { grid.geometry?.keyFrame(at: $0)?.key }
-        input.handleSwipe(path: path, times: times.count == path.count ? times : nil, keyMap: keyMap, fallbackKey: fallback)
+        active.handleSwipe(path: path, times: times.count == path.count ? times : nil, keyMap: keyMap, fallbackKey: fallback)
     }
     /// Keys with a `longPressAction` (emoji on the comma key) perform it here and swallow the tap.
     /// Other keys without alternates (space, return …) do nothing; the touch stays pending and
     /// commits as a normal tap on release.
-    func keyGrid(_ grid: KeyGridView, didLongPress key: Key) { input.handleLongPress(key: key) }
+    func keyGrid(_ grid: KeyGridView, didLongPress key: Key) { active.handleLongPress(key: key) }
     func keyGrid(_ grid: KeyGridView, globeTouchEvent event: UIEvent?) { onGlobeEvent?(grid, event) }
-    func keyGridBackspaceRepeat(_ grid: KeyGridView, wordwise: Bool) { input.backspaceRepeat(wordwise: wordwise) }
-    func keyGrid(_ grid: KeyGridView, moveCursorBy offset: Int) { input.moveCursor(by: offset) }
-    func keyGridDidDoubleTapShift(_ grid: KeyGridView) { input.lockShift() }
-    func keyGrid(_ grid: KeyGridView, didShiftSlideTo key: Key) { input.shiftSlide(to: key) }
+    func keyGridBackspaceRepeat(_ grid: KeyGridView, wordwise: Bool) { active.backspaceRepeat(wordwise: wordwise) }
+    func keyGrid(_ grid: KeyGridView, moveCursorBy offset: Int) { active.moveCursor(by: offset) }
+    func keyGridDidDoubleTapShift(_ grid: KeyGridView) { active.lockShift() }
+    func keyGrid(_ grid: KeyGridView, didShiftSlideTo key: Key) { active.shiftSlide(to: key) }
     func keyGridDidRequestSettings(_ grid: KeyGridView) { onOpenSettings?() }
-    func keyGrid(_ grid: KeyGridView, shiftHeld: Bool) { shiftHeld ? input.beginShiftHold() : input.endShiftHold() }
+    func keyGrid(_ grid: KeyGridView, shiftHeld: Bool) { shiftHeld ? active.beginShiftHold() : active.endShiftHold() }
 
     /// Decodes the path so far in the background and shows the best word in the strip, like
     /// Gboard's gesture preview. A decode still running when the next update comes skips that
     /// update (the finger moves on faster than it is worth decoding every step).
     func keyGrid(_ grid: KeyGridView, glideDidMove path: [CGPoint], times: [TimeInterval], keyMap: KeyMap) {
-        guard settings.swipeTyping, !glidePreviewBusy, let engine = input.engine, engine.language == language else { return }
+        guard settings.swipeTyping, searchInput == nil, !glidePreviewBusy, let engine = input.engine, engine.language == language else { return }
         glidePreviewBusy = true
         let generation = glidePreviewGeneration
-        let previous = input.glidePreviousWord
+        let previous = active.glidePreviousWord
         glidePreviewQueue.async { [weak self, weak engine] in
             let timestamps = times.count == path.count ? times : nil
             let best = engine?.decodeSwipe(path: path, keyMap: keyMap, timestamps: timestamps, previousWord: previous, limit: 1).first?.word
@@ -426,7 +449,7 @@ extension KeyboardCoordinator: KeyGridDelegate {
                 guard let self else { return }
                 self.glidePreviewBusy = false
                 guard generation == self.glidePreviewGeneration, let best else { return }
-                self.view.suggestionBar.glidePreview = self.input.previewCased(best)
+                self.view.suggestionBar.glidePreview = self.active.previewCased(best)
             }
         }
     }
@@ -453,6 +476,88 @@ extension KeyboardCoordinator: EmojiPanelDelegate {
     func emojiPanelDidTapLetters(_ panel: EmojiPanelView) {
         view.isEmojiVisible = false
         input.refresh()
+    }
+
+    func emojiPanelDidTapSearch(_ panel: EmojiPanelView) {
+        feedback.functionTap()
+        beginEmojiSearch()
+    }
+}
+
+// MARK: - Emoji search
+
+extension KeyboardCoordinator {
+    /// Brings the keys back below a search field, with the emoji panel still open behind them.
+    func beginEmojiSearch() {
+        guard searchInput == nil, view.isEmojiVisible, let panel = view.emojiPanel else { return }
+        view.grid.cancelAllTouches()
+        let search = InputController(engine: input.engine, settings: settings, proxy: searchText)
+        search.language = language
+        // Glides work in such a field, but nothing is suggested, corrected or learned.
+        var traits = FieldTraits()
+        traits.keyboardType = .asciiCapable
+        traits.autocapitalization = .none
+        traits.autocorrectionDisabled = true
+        search.traits = traits
+        search.delegate = self
+        searchInput = search
+        view.isEmojiSearching = true
+        if let bar = view.emojiSearchBar {
+            bar.onBack = { [weak self] in
+                self?.feedback.functionTap()
+                self?.endEmojiSearch()
+            }
+            bar.onClear = { [weak self] in
+                guard let self else { return }
+                self.feedback.deleteTap()
+                self.searchText.clear()
+                self.searchInput?.textDidChangeExternally()
+            }
+            bar.onPick = { [weak panel] emoji in panel?.pick(emoji) }
+            bar.hasTones = { [weak panel] emoji in panel?.hasTones(emoji) ?? false }
+            bar.onHold = { [weak self, weak panel, weak bar] recognizer, emoji, cell in
+                guard let self, let panel, let bar else { return }
+                panel.chooseTone(recognizer, held: (emoji, bar.convert(cell, to: self.view)), in: self.view)
+            }
+        }
+        panel.onPick = { [weak self, weak panel] in
+            guard let self, self.searchInput != nil else { return }
+            // The parts of a combination are shown in the panel.
+            if panel?.isCombining == true { self.endEmojiSearch(); return }
+            // Another skin tone may have been chosen. The favourites stay as they are: they would
+            // move under the finger.
+            if !self.searchText.text.isEmpty { self.showSearchResults(scrollsBack: false) }
+        }
+        searchText.onChange = { [weak self] in self?.showSearchResults(scrollsBack: true) }
+        searchText.clear()
+        inputChanged()
+    }
+
+    func endEmojiSearch() {
+        guard searchInput != nil else { return }
+        view.grid.cancelAllTouches()
+        searchInput = nil
+        searchText.onChange = nil
+        view.isEmojiSearching = false
+        inputChanged()
+    }
+
+    private func showSearchResults(scrollsBack: Bool) {
+        guard let bar = view.emojiSearchBar, let panel = view.emojiPanel else { return }
+        bar.show(before: searchText.textBefore, after: searchText.textAfter)
+        bar.show(results: panel.results(for: searchText.text, language: language), scrollsBack: scrollsBack)
+    }
+
+    /// The keys belong to another input now: show its layer and shift, and give it the key map.
+    private func inputChanged() {
+        currentLayer = active.state.layer
+        lastGridLayer = nil
+        updateReturnKey()
+        refreshLayoutOptions()
+        if let onHeightChange { onHeightChange() } else { updateEnvironment(traits: traits, screenSize: screenSize) }
+        view.setNeedsLayout()
+        active.refresh()
+        inputController(active, didUpdate: active.state)
     }
 }
 

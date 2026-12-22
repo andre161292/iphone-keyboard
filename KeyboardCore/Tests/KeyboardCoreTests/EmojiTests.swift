@@ -48,6 +48,25 @@ final class EmojiTests: XCTestCase {
         XCTAssertEqual(all.combinations(with: ["👩"], limit: 3).count, 3)
     }
 
+    func testSearch() {
+        let search = EmojiSearch.bundled(catalogue: all)
+        func find(_ query: String, _ language: KeyboardLanguage = .german) -> [String] { search.emoji(matching: query, language: language, limit: 60) }
+        XCTAssertEqual(find("Rotes Herz").first, "❤️")
+        XCTAssertTrue(find("herz").prefix(8).contains("❤️"))
+        XCTAssertEqual(find("auto").first, "🚗")
+        XCTAssertEqual(find("Deutschland").first, "🇩🇪")
+        XCTAssertEqual(find("feu").first, "🔥", "the start of a word is enough")
+        XCTAssertTrue(find("lächeln").contains("🙂"))
+        XCTAssertEqual(find("laecheln"), find("lächeln"))
+        XCTAssertTrue(find("dog").contains("🐶"), "English words are found while typing German")
+        XCTAssertEqual(find("dog", .english).first, "🐕")
+        XCTAssertEqual(find("xqzw"), [])
+        XCTAssertEqual(find("  "), [])
+        XCTAssertEqual(search.emoji(matching: "h", language: .german, limit: 5).count, 5)
+        let old = EmojiCatalogue.bundled { _ in false }
+        XCTAssertFalse(EmojiSearch.bundled(catalogue: old).emoji(matching: "orca", language: .english, limit: 60).contains("\u{1FACD}"))
+    }
+
     func testFavourites() {
         var usage = EmojiUsage(recent: ["😀", "🔥", "😀"])
         XCTAssertEqual(usage.list(.lastUsed, limit: 9), ["😀", "🔥"])

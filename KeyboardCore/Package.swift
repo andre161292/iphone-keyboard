@@ -13,7 +13,7 @@ let package = Package(
             name: "KeyboardCore",
             resources: [.copy("Resources/de_words.txt"), .copy("Resources/de_bigrams.txt"),
                         .copy("Resources/en_words.txt"), .copy("Resources/en_bigrams.txt"),
-                        .copy("Resources/emoji.txt")],
+                        .copy("Resources/emoji.txt"), .copy("Resources/emoji_keywords.txt")],
             // The lexicon loader and decoders are hot paths; keep them optimised in Debug too so
             // the keyboard is responsive while developing (load: ~0.13 s optimised vs. seconds at -Onone).
             swiftSettings: [.unsafeFlags(["-Ounchecked"], .when(configuration: .release)),

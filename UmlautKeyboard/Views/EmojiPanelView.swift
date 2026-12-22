@@ -6,6 +6,7 @@ protocol EmojiPanelDelegate: AnyObject {
     func emojiPanel(_ panel: EmojiPanelView, didPick emoji: String)
     func emojiPanelDidTapBackspace(_ panel: EmojiPanelView)
     func emojiPanelDidTapLetters(_ panel: EmojiPanelView)
+    func emojiPanelDidTapSearch(_ panel: EmojiPanelView)
 }
 
 extension EmojiCatalogue.Category {
@@ -70,9 +71,18 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
     /// Shown while emoji are being combined; what is picked goes there instead of into the text.
     private var combineBar: EmojiCombineBar?
     private var combineButton: UIButton?
+    /// Looks like a search field and opens the search; where height is short a button in the bar
+    /// below takes its place.
+    private let searchField = UIButton(type: .system)
+    private var searchButton: UIButton?
+    /// Loaded with the first search.
+    private lazy var search = EmojiSearch.bundled(catalogue: catalogue)
+    /// Called after every pick, also one that goes to the combination.
+    var onPick: (() -> Void)?
 
     private static let titleHeight: CGFloat = 22
     private static let barHeight: CGFloat = 40
+    private static let searchHeight: CGFloat = 38
     private static let edge: CGFloat = 6
     private static let favouritesLimit = 40
 
@@ -100,6 +110,10 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
         titleStrip.isUserInteractionEnabled = false
         titleStrip.clipsToBounds = true
         addSubview(titleStrip)
+
+        searchField.accessibilityIdentifier = "emoji-search"
+        searchField.addTarget(self, action: #selector(searchTapped), for: .touchUpInside)
+        addSubview(searchField)
 
         categoryBar.axis = .horizontal
         categoryBar.distribution = .fillEqually
@@ -176,6 +190,12 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
         let abc = makeBarButton(title: "ABC", symbol: nil)
         abc.addTarget(self, action: #selector(lettersTapped), for: .touchUpInside)
         categoryBar.addArrangedSubview(abc)
+        let find = makeBarButton(title: nil, symbol: "magnifyingglass")
+        find.accessibilityLabel = "Emojis suchen"
+        find.addTarget(self, action: #selector(searchTapped), for: .touchUpInside)
+        find.isHidden = !searchField.isHidden
+        categoryBar.addArrangedSubview(find)
+        searchButton = find
         for (i, section) in sections.enumerated() {
             let b = makeBarButton(title: nil, symbol: section.symbol)
             b.tag = i
@@ -217,6 +237,16 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
             b.layer.cornerRadius = 8
         }
         titleLabels.forEach { $0.textColor = theme.hintText }
+        var field = UIButton.Configuration.plain()
+        field.image = UIImage(systemName: "magnifyingglass", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .regular))
+        field.imagePadding = 6
+        field.attributedTitle = AttributedString("Emojis suchen", attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 16)]))
+        field.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8)
+        field.baseForegroundColor = theme.hintText
+        field.background.backgroundColor = theme.suggestionHighlight
+        field.background.cornerRadius = 9
+        searchField.configuration = field
+        searchField.contentHorizontalAlignment = .leading
         combineBar?.apply(theme: theme)
         highlightCategory()
         collection.reloadData()
@@ -253,9 +283,14 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
         // The matches need a row of their own; a low keyboard keeps that for the emoji.
         let combineHeight: CGFloat = combineBar == nil ? 0 : (contentHeight > 220 ? EmojiCombineBar.fullHeight : EmojiCombineBar.lowHeight)
         combineBar?.frame = CGRect(x: insets.left, y: 0, width: width, height: combineHeight)
-        let top = combineHeight + (scrollsHorizontally ? Self.titleHeight : 0)
+        let showsSearch = combineBar == nil && contentHeight >= 220
+        if searchField.isHidden == showsSearch { searchField.isHidden = !showsSearch }
+        if let searchButton, searchButton.isHidden != showsSearch { searchButton.isHidden = showsSearch }
+        searchField.frame = CGRect(x: insets.left + 8, y: 3, width: max(0, width - 16), height: Self.searchHeight - 6)
+        let titleTop = combineHeight + (showsSearch ? Self.searchHeight : 0)
+        let top = titleTop + (scrollsHorizontally ? Self.titleHeight : 0)
         let frame = CGRect(x: insets.left, y: top, width: width, height: max(0, contentHeight - Self.barHeight - top))
-        titleStrip.frame = CGRect(x: insets.left, y: combineHeight, width: width, height: Self.titleHeight)
+        titleStrip.frame = CGRect(x: insets.left, y: titleTop, width: width, height: Self.titleHeight)
         categoryBar.frame = CGRect(x: insets.left + 4, y: contentHeight - Self.barHeight, width: width - 8, height: Self.barHeight - 4)
 
         let ideal: CGFloat = traitCollection.userInterfaceIdiom == .pad ? 50 : 38
@@ -283,7 +318,7 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
             guard let first = layout.layoutAttributesForItem(at: IndexPath(item: 0, section: i))?.frame else { return 0 }
             return scrollsHorizontally ? first.minX - Self.edge : first.minY - layout.sectionInset.top - Self.titleHeight
         }
-        tonePicker?.frame = bounds
+        if tonePicker?.superview === self { tonePicker?.frame = bounds }
         scrollViewDidScroll(collection)
     }
 
@@ -339,6 +374,23 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
         }
     }
 
+    // MARK: Search
+
+    @objc private func searchTapped() { delegate?.emojiPanelDidTapSearch(self) }
+
+    var isCombining: Bool { combineBar != nil }
+
+    /// What the search shows for `query`, in the remembered skin tones; the favourites before
+    /// anything is typed.
+    func results(for query: String, language: KeyboardLanguage) -> [String] {
+        guard !query.allSatisfy(\.isWhitespace) else {
+            return settings.emojiUsage.list(settings.emojiFavourites, limit: Self.favouritesLimit)
+        }
+        return search.emoji(matching: query, language: language, limit: 80).map { tones[$0] ?? $0 }
+    }
+
+    func hasTones(_ emoji: String) -> Bool { catalogue.entry(for: emoji)?.tones.isEmpty == false }
+
     // MARK: Combining
 
     @objc private func combineTapped() {
@@ -364,7 +416,8 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
         setNeedsLayout()
     }
 
-    private func pick(_ emoji: String) {
+    func pick(_ emoji: String) {
+        defer { onPick?() }
         if let combineBar {
             if combineBar.parts.count < EmojiCatalogue.maxParts { combineBar.parts.append(emoji) }
         } else {
@@ -395,12 +448,25 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
     }
 
     @objc private func held(_ recognizer: UILongPressGestureRecognizer) {
+        var held: (emoji: String, cell: CGRect)?
+        if recognizer.state == .began {
+            guard let (indexPath, _) = entry(at: recognizer.location(in: collection)),
+                  let cell = layout.layoutAttributesForItem(at: indexPath)?.frame else { return }
+            held = (text(at: indexPath), collection.convert(cell, to: self))
+        }
+        chooseTone(recognizer, held: held, in: self)
+    }
+
+    var isChoosingTone: Bool { tonePicker != nil }
+
+    /// Follows a hold through its states. `held`: the emoji and where it is in `host`, which the
+    /// tones are shown over; needed when the hold begins.
+    func chooseTone(_ recognizer: UILongPressGestureRecognizer, held: (emoji: String, cell: CGRect)?, in host: UIView) {
         switch recognizer.state {
         case .began:
-            guard let (indexPath, emoji) = entry(at: recognizer.location(in: collection)),
-                  let cell = layout.layoutAttributesForItem(at: indexPath)?.frame else { return }
+            guard let held, let emoji = catalogue.entry(for: held.emoji) else { return }
             closeTonePicker()
-            let picker = EmojiTonePicker(emoji: emoji, selected: text(at: indexPath), above: collection.convert(cell, to: self), theme: theme, in: bounds)
+            let picker = EmojiTonePicker(emoji: emoji, selected: held.emoji, above: held.cell, theme: theme, in: host.bounds)
             picker.onPick = { [weak self] choice in
                 guard let self else { return }
                 self.tones[emoji.text] = choice == emoji.text ? nil : choice
@@ -410,16 +476,16 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
                 self.pick(choice)
             }
             picker.onCancel = { [weak self] in self?.closeTonePicker() }
-            addSubview(picker)
+            host.addSubview(picker)
             tonePicker = picker
-        case .changed: tonePicker?.fingerMoved(to: recognizer.location(in: self))
+        case .changed: tonePicker?.fingerMoved(to: recognizer.location(in: host))
         case .ended: tonePicker?.fingerLifted()
         case .cancelled, .failed: closeTonePicker()
         default: break
         }
     }
 
-    private func closeTonePicker() {
+    func closeTonePicker() {
         tonePicker?.removeFromSuperview()
         tonePicker = nil
     }

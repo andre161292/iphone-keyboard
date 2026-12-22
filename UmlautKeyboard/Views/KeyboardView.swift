@@ -28,8 +28,27 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     var suggestionHeight: CGFloat = 44 { didSet { setNeedsLayout() } }
     /// Called after every layout pass so the owner can (re)build the key grid for the new size.
     var onLayout: (() -> Void)?
+    /// The search of the emoji panel: the keys come back and type into its field, which takes the
+    /// strip's place. The panel stays open behind it.
+    private(set) var emojiSearchBar: EmojiSearchBar?
+    var isEmojiSearching = false {
+        didSet {
+            guard isEmojiSearching != oldValue else { return }
+            if isEmojiSearching, emojiSearchBar == nil {
+                let bar = EmojiSearchBar(theme: theme)
+                // Below the keys, whose previews reach up over it.
+                insertSubview(bar, belowSubview: grid)
+                emojiSearchBar = bar
+            }
+            emojiPanel?.closeTonePicker()
+            emojiPanel?.isHidden = !isEmojiVisible || isEmojiSearching
+            updateOverlayVisibility()
+            setNeedsLayout()
+        }
+    }
     var isEmojiVisible = false {
         didSet {
+            if !isEmojiVisible { isEmojiSearching = false }
             if isEmojiVisible, emojiPanel == nil {
                 let panel = EmojiPanelView(theme: theme, settings: settings)
                 panel.delegate = emojiDelegate
@@ -73,9 +92,10 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     }
     /// The grid and the strip only show while no panel covers them.
     private func updateOverlayVisibility() {
-        let covered = isEmojiVisible || isClipboardVisible || isAIVisible
+        let covered = (isEmojiVisible && !isEmojiSearching) || isClipboardVisible || isAIVisible
         grid.isHidden = covered
-        suggestionBar.isHidden = covered
+        suggestionBar.isHidden = covered || isEmojiSearching
+        emojiSearchBar?.isHidden = !isEmojiSearching
     }
 
     init(theme: KeyboardTheme, feedback: Feedback, settings: KeyboardSettings = .shared) {
@@ -98,6 +118,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         suggestionBar.apply(theme: theme)
         grid.apply(theme: theme)
         emojiPanel?.apply(theme: theme)
+        emojiSearchBar?.apply(theme: theme)
         clipboardPanel?.apply(theme: theme)
         aiPanel?.apply(theme: theme)
     }
@@ -114,6 +135,8 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard isUserInteractionEnabled, !isHidden, alpha >= 0.01, self.point(inside: point, with: event) else { return nil }
         if let panel = emojiPanel, !panel.isHidden { return super.hitTest(point, with: event) }
+        // Skin tones of an emoji that was found lie over the keys.
+        if isEmojiSearching, emojiPanel?.isChoosingTone == true { return super.hitTest(point, with: event) }
         if let panel = clipboardPanel, !panel.isHidden { return super.hitTest(point, with: event) }
         if let panel = aiPanel, !panel.isHidden { return super.hitTest(point, with: event) }
         if !grid.isHidden, grid.isUserInteractionEnabled, grid.alpha >= 0.01, point.y >= grid.frame.minY - Self.gridReachIntoStrip {
@@ -134,6 +157,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         let width = max(0, bounds.width - insets.left - insets.right)
         let gridHeight = max(0, bounds.height - suggestionHeight - insets.bottom)
         suggestionBar.frame = CGRect(x: x, y: 0, width: width, height: suggestionHeight)
+        emojiSearchBar?.frame = suggestionBar.frame
         grid.frame = CGRect(x: x, y: suggestionHeight, width: width, height: gridHeight)
         grid.popupHeadroom = suggestionHeight
         emojiPanel?.frame = bounds

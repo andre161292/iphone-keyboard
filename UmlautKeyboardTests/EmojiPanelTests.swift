@@ -9,6 +9,7 @@ final class EmojiPanelTests: XCTestCase {
         func emojiPanel(_ panel: EmojiPanelView, didPick emoji: String) { picked.append(emoji) }
         func emojiPanelDidTapBackspace(_ panel: EmojiPanelView) {}
         func emojiPanelDidTapLetters(_ panel: EmojiPanelView) {}
+        func emojiPanelDidTapSearch(_ panel: EmojiPanelView) {}
     }
 
     private let settings = KeyboardSettings(defaults: UserDefaults(suiteName: "emoji-panel-\(UUID())")!)
@@ -51,6 +52,39 @@ final class EmojiPanelTests: XCTestCase {
         XCTAssertTrue(bar.result.isOneEmoji)
         bar.parts = ["🍕", "🚀"]
         XCTAssertFalse(bar.result.isOneEmoji)
+    }
+
+    func testSearchTypesIntoItsFieldAndNotIntoTheText() throws {
+        let proxy = FakeTextProxy()
+        let traits = UITraitCollection(userInterfaceIdiom: .phone)
+        let coordinator = KeyboardCoordinator(settings: settings, proxy: proxy, engine: nil, traits: traits, tapMap: nil)
+        let view = coordinator.view
+        let screen = CGSize(width: 402, height: 874)
+        func resize() { view.frame = CGRect(x: 0, y: 0, width: 402, height: coordinator.updateEnvironment(traits: traits, screenSize: screen)); view.layoutIfNeeded() }
+        coordinator.onHeightChange = resize
+        resize()
+        let height = view.bounds.height
+        view.isEmojiVisible = true
+        coordinator.beginEmojiSearch()
+        XCTAssertFalse(view.grid.isHidden)
+        XCTAssertTrue(view.suggestionBar.isHidden)
+        XCTAssertEqual(view.emojiPanel?.isHidden, true)
+        XCTAssertGreaterThan(view.bounds.height, height)
+        let keys = GermanLayouts.letters().allKeys
+        for letter in ["h", "e", "r", "z"] {
+            coordinator.keyGrid(view.grid, didTap: try XCTUnwrap(keys.first { $0.action == .character(letter) }))
+        }
+        let bar = try XCTUnwrap(view.emojiSearchBar)
+        XCTAssertTrue(bar.results.contains("❤️"))
+        XCTAssertEqual(proxy.text, "")
+        bar.onPick?("❤️")
+        XCTAssertEqual(proxy.text, "❤️")
+        XCTAssertTrue(view.isEmojiSearching, "stays open for more")
+        coordinator.keyGrid(view.grid, didTap: try XCTUnwrap(keys.first { $0.action == .newline }))
+        XCTAssertFalse(view.isEmojiSearching)
+        XCTAssertEqual(view.emojiPanel?.isHidden, false)
+        XCTAssertEqual(view.bounds.height, height)
+        XCTAssertEqual(proxy.text, "❤️", "the return key only closes the search")
     }
 
     func testTonePicker() {
