@@ -34,7 +34,11 @@ struct AISettingsView: View {
             } header: {
                 Text("Anbieter")
             } footer: {
-                Text("Du brauchst mindestens einen API-Schlüssel. Er wird im Schlüsselbund gespeichert und nur an den jeweiligen Anbieter geschickt.")
+                if settings.aiKeyStorageFailed {
+                    Text(AIProviderKeyView.storageFailedMessage).foregroundStyle(.red)
+                } else {
+                    Text("Du brauchst mindestens einen API-Schlüssel. Er wird im Schlüsselbund gespeichert und nur an den jeweiligen Anbieter geschickt.")
+                }
             }
 
             Section {
@@ -205,6 +209,8 @@ struct AIProviderMark: View {
 struct AIProviderKeyView: View {
     let provider: AIProvider
 
+    static let storageFailedMessage = "Der Schlüssel wurde nicht gespeichert: iOS verweigert den Zugriff auf den Schlüsselbund. Vermutlich wurde die App ohne passende App-Gruppe signiert."
+
     @EnvironmentObject private var settings: SettingsStore
     @Environment(\.openURL) private var openURL
     @State private var key = ""
@@ -251,7 +257,9 @@ struct AIProviderKeyView: View {
             } header: {
                 Text("API-Schlüssel")
             } footer: {
-                if !key.isEmpty, !provider.looksLikeKey(key) {
+                if settings.aiKeyStorageFailed {
+                    Text(Self.storageFailedMessage).foregroundStyle(.red)
+                } else if !key.isEmpty, !provider.looksLikeKey(key) {
                     Text("Das sieht nicht nach einem \(provider.title)-Schlüssel aus (üblich: \(provider.keyHint)). Speichern geht trotzdem.")
                 } else {
                     Text("Wird beim Verlassen gespeichert – im Schlüsselbund, geteilt nur mit der Tastatur.")

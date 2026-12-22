@@ -12,6 +12,10 @@ struct UmlautApp: App {
                 lexicon.saveNow()
             }
         }
+        // The clipboard history is off by default; its UI tests switch it on.
+        if CommandLine.arguments.contains("--enable-clipboard-history") {
+            KeyboardSettings.shared.clipboardHistory = true
+        }
     }
 
 

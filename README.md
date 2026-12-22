@@ -70,7 +70,8 @@ scripts/install_device.sh
 ### Sideloading
 
 The `Build IPA` GitHub workflow builds an unsigned `Umlaut.ipa` (artifact on every push to `main`,
-release asset on `v*` tags) for SideStore or AltStore, which re-sign it under your Apple ID.
+release asset on `v*` tags) for SideStore, AltStore or iloader, which re-sign it under your Apple ID.
+`KeyboardSettings.resolveAppGroup` finds the app group each of them grants.
 
 ## Suggestion strip
 
@@ -111,7 +112,8 @@ sources under `UmlautKeyboard/` are compiled into both targets; only `KeyboardVi
 
 ## Clipboard history
 
-The keyboard remembers what was copied – text and images – and offers it again behind the
+Off by default, because copied passwords and codes can end up in it. When switched on, the
+keyboard remembers what was copied – text and images – and offers it again behind the
 clipboard button at the leading edge of the suggestion strip. `ClipboardHistory` (KeyboardCore) keeps the entries as
 `clipboard/index.json` plus image files in the app group; `ClipboardMonitor` (keyboard target,
 also compiled into the app) feeds it from `UIPasteboard.general`. The pasteboard is only *read*
@@ -121,7 +123,9 @@ system paste banner and, on iOS 16+, asks once whether Umlaut may paste from oth
 are downscaled through ImageIO's thumbnail path (never decoded at full size in the extension)
 and stored at ≤ 1280 px plus a 200 px preview. Picking a text entry types it; picking an image
 puts it back on the pasteboard, from where the system's Paste command inserts it (a keyboard
-cannot insert images). „Einstellungen › Zwischenablage“ switches the history off, sets the
+cannot insert images). Clips marked as secret (`org.nspasteboard.ConcealedType` and friends) and the
+assistant's API keys are skipped; the files are unreadable while the device is locked and stay
+out of backups. „Einstellungen › Zwischenablage“ switches the history on and off, sets the
 retention (1 hour … forever, pruned on every keyboard appearance) and lists the entries.
 Reading the pasteboard needs „Vollen Zugriff“ like everything else the extension shares.
 
@@ -129,7 +133,8 @@ Reading the pasteboard needs „Vollen Zugriff“ like everything else the exten
 
 Optional, off by default, and always with the user's own API key – there is no Umlaut server.
 The app's „Einstellungen › KI“ screen takes a key per provider (Anthropic, OpenAI, Google; stored
-in the keychain and shared with the extension through the app group), a default model and, per
+in the keychain and shared with the extension through the app group; a key the keychain refuses is
+not saved, and the screen says so), a default model and, per
 feature, an override. Current model IDs live in `AIProvider.models`.
 
 With the assistant on, a ✦ button (the sparkles glyph in an iridescent gradient, a circling ring

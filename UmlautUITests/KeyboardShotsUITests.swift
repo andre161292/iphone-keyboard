@@ -11,7 +11,7 @@ final class KeyboardShotsUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         try? FileManager.default.createDirectory(at: Self.outDir, withIntermediateDirectories: true)
-        app.launchArguments = ["--reset-user-lexicon"]
+        app.launchArguments = ["--reset-user-lexicon", "--enable-clipboard-history"]
         app.launch()
     }
 

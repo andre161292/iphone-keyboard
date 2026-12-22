@@ -5,15 +5,35 @@ public final class KeyboardSettings: @unchecked Sendable {
 
     /// The app group shared by the host app and the extension. Its name comes from the build
     /// (`APP_GROUP` in `Config/Signing.xcconfig`, written to `UmlautAppGroup` in each Info.plist).
-    /// Sideloading tools (AltStore, SideStore) re-sign under the user's own team, which needs a
-    /// group of its own (`<group>.<TEAMID>`); they list the group they granted under
-    /// `ALTAppGroups` in each bundle's Info.plist.
+    /// Sideloading tools re-sign under the user's own team, which needs a group of its own
+    /// (`<group>.<TEAMID>`): see `resolveAppGroup`.
     public static let appGroup: String = {
         let configured = Bundle.main.object(forInfoDictionaryKey: "UmlautAppGroup") as? String
             ?? "group.de.codext.umlaut"
-        let granted = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String]
-        return granted?.first { $0.hasPrefix(configured) } ?? configured
+        return KeyboardSettings.resolveAppGroup(
+            configured: configured,
+            granted: Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
+            bundleIdentifier: Bundle.main.bundleIdentifier,
+            isAccessible: { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil })
     }()
+
+    /// The app group this process may really use.
+    ///
+    /// AltStore and SideStore list the group they granted under `ALTAppGroups` in each bundle's
+    /// Info.plist. iloader doesn't; it renames the app to `<app id>.<TEAMID>` (the extension to
+    /// `<app id>.<TEAMID>.keyboard`) and grants `group.<app id>.<TEAMID>`, so there the group
+    /// follows from the bundle ID. It is only used when the system says it is accessible.
+    static func resolveAppGroup(configured: String, granted: [String]?, bundleIdentifier: String?,
+                                isAccessible: (String) -> Bool) -> String {
+        if let listed = granted?.first(where: { $0.hasPrefix(configured) }) { return listed }
+        guard var appID = bundleIdentifier else { return configured }
+        let extensionSuffix = ".keyboard"
+        if appID.hasSuffix(extensionSuffix) { appID.removeLast(extensionSuffix.count) }
+        let derived = "group." + appID
+        guard derived.hasPrefix(configured + "."), isAccessible(derived) else { return configured }
+        return derived
+    }
+
     public static let shared = KeyboardSettings(defaults: UserDefaults(suiteName: appGroup) ?? .standard)
 
     public enum Theme: String, CaseIterable, Sendable, Identifiable {
@@ -86,7 +106,7 @@ public final class KeyboardSettings: @unchecked Sendable {
             Keys.theme: Theme.system.rawValue, Keys.accent: Accent.blue.rawValue, Keys.keySize: KeySize.regular.rawValue,
             Keys.longPressNumbers: true, Keys.commaKey: true, Keys.emojiOnCommaKey: true, Keys.smartHitTargets: true, Keys.adaptiveTapMap: true, Keys.justinMode: false, Keys.onboardingDone: false,
             Keys.germanUmlautKeys: true, Keys.splitKeyboard: true,
-            Keys.clipboardHistory: true, Keys.clipboardRetention: ClipboardRetention.day.rawValue,
+            Keys.clipboardHistory: false, Keys.clipboardRetention: ClipboardRetention.day.rawValue,
             Keys.enabledLanguages: [KeyboardLanguage.default.rawValue], Keys.currentLanguage: KeyboardLanguage.default.rawValue,
         ])
     }
@@ -163,6 +183,7 @@ public final class KeyboardSettings: @unchecked Sendable {
 
     /// The keyboard remembers what was copied (text and images) and offers it again from its
     /// action menu. Needs "Full Access", like everything else the extension shares with the app.
+    /// Off by default: copied passwords and codes can't be told apart reliably from other text.
     public var clipboardHistory: Bool { get { defaults.bool(forKey: Keys.clipboardHistory) } set { defaults.set(newValue, forKey: Keys.clipboardHistory) } }
     /// How long copied items are kept.
     public var clipboardRetention: ClipboardRetention {

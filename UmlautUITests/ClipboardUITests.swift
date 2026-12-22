@@ -17,6 +17,7 @@ final class ClipboardUITests: XCTestCase {
             }
             return false
         }
+        app.launchArguments = ["--enable-clipboard-history"]
         app.launch()
     }
 

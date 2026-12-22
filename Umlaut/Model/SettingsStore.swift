@@ -70,7 +70,7 @@ final class SettingsStore: ObservableObject {
     // MARK: Zwischenablage
 
     /// The keyboard keeps what was copied and offers it again behind the strip's clipboard button.
-    @Published var clipboardHistory = true { didSet { write { settings.clipboardHistory = clipboardHistory } } }
+    @Published var clipboardHistory = false { didSet { write { settings.clipboardHistory = clipboardHistory } } }
     @Published var clipboardRetention: ClipboardRetention = .day { didSet { write { settings.clipboardRetention = clipboardRetention } } }
 
     // MARK: KI
@@ -84,6 +84,8 @@ final class SettingsStore: ObservableObject {
     @Published private(set) var aiFeatureModels: [AIFeature: AIModel] = [:]
     /// Providers with a key in the keychain.
     @Published private(set) var aiConfiguredProviders: Set<AIProvider> = []
+    /// The keychain refused the last key, so it was not saved.
+    @Published private(set) var aiKeyStorageFailed = false
     private let aiKeys = AIKeyStore.shared
 
     func aiModel(for feature: AIFeature) -> AIModel? { aiFeatureModels[feature] ?? aiDefaultModel }
@@ -98,7 +100,7 @@ final class SettingsStore: ObservableObject {
     /// Stores (or with nil removes) a key. The first key also picks that provider's default
     /// model; removing the key behind the default model moves it to another configured provider.
     func setAIKey(_ key: String?, for provider: AIProvider) {
-        aiKeys.setKey(key, for: provider)
+        aiKeyStorageFailed = !aiKeys.setKey(key, for: provider)
         refreshAIKeys()
         if aiConfiguredProviders.contains(provider) {
             if aiDefaultModel == nil { aiDefaultModel = provider.defaultModel }

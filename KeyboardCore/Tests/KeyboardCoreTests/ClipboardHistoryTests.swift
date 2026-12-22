@@ -124,9 +124,22 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertNil(memory.imageData(for: memory.items[0]))
     }
 
+    func testSecretClipsAreRecognised() {
+        XCTAssertTrue(ClipboardHistory.isConfidential(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]))
+        XCTAssertFalse(ClipboardHistory.isConfidential(types: ["public.utf8-plain-text"]))
+        XCTAssertTrue(ClipboardHistory.isAPIKey(" sk-ant-api03-0123456789abcdefghij\n"))
+        XCTAssertFalse(ClipboardHistory.isAPIKey("sk-0123456789abcdefghij\nist ein Beispiel"))
+        XCTAssertFalse(ClipboardHistory.isAPIKey("Hallo Welt, wie geht es dir?"))
+    }
+
+    func testHistoryIsExcludedFromBackups() throws {
+        let values = try URL(fileURLWithPath: directory.path).resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(values.isExcludedFromBackup, true)
+    }
+
     func testRetentionSetting() {
         let settings = KeyboardSettings(defaults: UserDefaults(suiteName: "clipboard-settings-\(UUID())")!)
-        XCTAssertTrue(settings.clipboardHistory)
+        XCTAssertFalse(settings.clipboardHistory, "opt-in: copied passwords would end up in it")
         XCTAssertEqual(settings.clipboardRetention, .day)
         settings.clipboardRetention = .week
         XCTAssertEqual(settings.clipboardRetention, .week)

@@ -13,15 +13,17 @@ public final class AIKeyStore: @unchecked Sendable {
     private let inMemory: Bool
     private let lock = NSLock()
     private var cache: [AIProvider: String?] = [:]
-    /// Where keys go when the keychain refuses the access group (missing entitlement, e.g. some
-    /// simulator setups), so the feature still works there instead of failing silently.
-    private let fallback: UserDefaults?
+    /// The shared defaults, where earlier versions put a key in plain text when the keychain
+    /// refused the access group (missing entitlement). Such a key is moved to the keychain when
+    /// it is next read. Only the simulator, whose unsigned builds have no entitlements, still
+    /// stores keys here.
+    private let plainDefaults: UserDefaults?
 
     public init(service: String, accessGroup: String?) {
         self.service = service
         self.accessGroup = accessGroup
         self.inMemory = false
-        self.fallback = accessGroup.flatMap { UserDefaults(suiteName: $0) }
+        self.plainDefaults = accessGroup.flatMap { UserDefaults(suiteName: $0) }
     }
 
     /// Keys live only in this process – for tests and previews.
@@ -29,7 +31,7 @@ public final class AIKeyStore: @unchecked Sendable {
         service = "memory"
         accessGroup = nil
         self.inMemory = inMemory
-        fallback = nil
+        plainDefaults = nil
     }
 
     public func key(for provider: AIProvider) -> String? {
@@ -48,14 +50,16 @@ public final class AIKeyStore: @unchecked Sendable {
     /// Providers with a key, in picker order.
     public var configuredProviders: [AIProvider] { AIProvider.allCases.filter(hasKey) }
 
-    /// Stores or, with nil / an empty string, removes the key.
-    public func setKey(_ key: String?, for provider: AIProvider) {
+    /// Stores or, with nil / an empty string, removes the key. Returns false when the keychain
+    /// refused the key; it is not kept anywhere then.
+    @discardableResult
+    public func setKey(_ key: String?, for provider: AIProvider) -> Bool {
         let trimmed = key?.trimmingCharacters(in: .whitespacesAndNewlines)
         let value = (trimmed?.isEmpty ?? true) ? nil : trimmed
         lock.lock(); defer { lock.unlock() }
-        cache[provider] = .some(value)
-        guard !inMemory else { return }
-        write(value, for: provider)
+        let stored = inMemory || write(value, for: provider)
+        cache[provider] = .some(stored ? value : nil)
+        return stored
     }
 
     /// Forgets cached values so the next read sees what the other process stored.
@@ -66,7 +70,7 @@ public final class AIKeyStore: @unchecked Sendable {
 
     // MARK: Keychain
 
-    private static let fallbackPrefix = "ai.key."
+    private static let plainPrefix = "ai.key."
 
     private func query(_ provider: AIProvider) -> [String: Any] {
         var q: [String: Any] = [
@@ -87,24 +91,35 @@ public final class AIKeyStore: @unchecked Sendable {
         var item: CFTypeRef?
         let status = SecItemCopyMatching(q as CFDictionary, &item)
         if status == errSecSuccess, let data = item as? Data, let s = String(data: data, encoding: .utf8) { return s }
-        return fallback?.string(forKey: Self.fallbackPrefix + provider.rawValue)
+        guard let plain = plainDefaults?.string(forKey: Self.plainPrefix + provider.rawValue) else { return nil }
+#if targetEnvironment(simulator)
+        return plain
+#else
+        guard addToKeychain(plain, for: provider) else { return nil }
+        plainDefaults?.removeObject(forKey: Self.plainPrefix + provider.rawValue)
+        return plain
+#endif
     }
 
-    /// Writes to the shared keychain group; a process without access to it (missing
-    /// entitlement) keeps the key in the shared defaults instead, so both processes still agree.
-    private func write(_ value: String?, for provider: AIProvider) {
-        fallback?.removeObject(forKey: Self.fallbackPrefix + provider.rawValue)
-        let q = query(provider)
-        let deleteStatus = SecItemDelete(q as CFDictionary)
-        guard let value, let data = value.data(using: .utf8) else {
-            if deleteStatus == errSecMissingEntitlement { fallback?.removeObject(forKey: Self.fallbackPrefix + provider.rawValue) }
-            return
-        }
-        var add = q
-        add[kSecValueData as String] = data
+    /// Replaces (or with nil removes) the key in the shared keychain group. Returns whether the
+    /// key is where it should be.
+    private func write(_ value: String?, for provider: AIProvider) -> Bool {
+        plainDefaults?.removeObject(forKey: Self.plainPrefix + provider.rawValue)
+        SecItemDelete(query(provider) as CFDictionary)
+        guard let value else { return true }
+        if addToKeychain(value, for: provider) { return true }
+#if targetEnvironment(simulator)
+        plainDefaults?.set(value, forKey: Self.plainPrefix + provider.rawValue)
+        return true
+#else
+        return false
+#endif
+    }
+
+    private func addToKeychain(_ value: String, for provider: AIProvider) -> Bool {
+        var add = query(provider)
+        add[kSecValueData as String] = Data(value.utf8)
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(add as CFDictionary, nil)
-        guard status != errSecSuccess else { return }
-        fallback?.set(value, forKey: Self.fallbackPrefix + provider.rawValue)
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
 }

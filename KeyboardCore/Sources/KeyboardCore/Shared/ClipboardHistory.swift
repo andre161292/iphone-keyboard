@@ -100,8 +100,12 @@ public final class ClipboardHistory: @unchecked Sendable {
     /// `directory` holds `index.json` and an `images` folder; nil keeps the history in memory only.
     public init(directory: URL?) {
         self.directory = directory
-        if let directory {
+        if var directory {
             try? FileManager.default.createDirectory(at: directory.appendingPathComponent("images"), withIntermediateDirectories: true)
+            // Copied text may be private: it stays out of iCloud and computer backups.
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? directory.setResourceValues(values)
         }
         load()
     }
@@ -148,6 +152,24 @@ public final class ClipboardHistory: @unchecked Sendable {
     /// Whether `text` would be stored as a new item (empty and whitespace-only text is ignored).
     public static func isStorable(_ text: String) -> Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Pasteboard types that password managers add to mark a clip as secret or short-lived.
+    private static let confidentialTypes: Set<String> = [
+        "org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType", "com.agilebits.onepassword",
+    ]
+
+    /// Whether a clip offering these pasteboard types asks not to be recorded.
+    public static func isConfidential(types: [String]) -> Bool {
+        !confidentialTypes.isDisjoint(with: types)
+    }
+
+    /// Whether `text` is an API key for one of the assistant's providers (copied to paste it
+    /// into the app's settings).
+    public static func isAPIKey(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.contains(where: \.isWhitespace) else { return false }
+        return AIProvider.allCases.contains { $0.looksLikeKey(trimmed) }
     }
 
     // MARK: Changes
@@ -200,8 +222,8 @@ public final class ClipboardHistory: @unchecked Sendable {
         let thumbFile = "\(id.uuidString)-thumb.\(fileExtension)"
         if let imagesURL {
             do {
-                try data.write(to: imagesURL.appendingPathComponent(imageFile), options: .atomic)
-                try thumbnail.write(to: imagesURL.appendingPathComponent(thumbFile), options: .atomic)
+                try data.write(to: imagesURL.appendingPathComponent(imageFile), options: Self.writingOptions)
+                try thumbnail.write(to: imagesURL.appendingPathComponent(thumbFile), options: Self.writingOptions)
             } catch {
                 lock.unlock()
                 return nil
@@ -287,6 +309,15 @@ public final class ClipboardHistory: @unchecked Sendable {
 
     // MARK: Persistence
 
+    /// On the device the files can only be read while it is unlocked.
+    private static var writingOptions: Data.WritingOptions {
+#if os(iOS)
+        return [.atomic, .completeFileProtection]
+#else
+        return .atomic
+#endif
+    }
+
     private func load() {
         guard let indexURL, let data = try? Data(contentsOf: indexURL) else { return }
         let decoder = JSONDecoder()
@@ -318,8 +349,10 @@ public final class ClipboardHistory: @unchecked Sendable {
         lock.unlock()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        if let data = try? encoder.encode(snapshot) {
-            try? data.write(to: indexURL, options: .atomic)
+        guard let data = try? encoder.encode(snapshot) else { return }
+        // A failed write (locked device) must not count as "seen": the next `reloadIfChanged`
+        // has to read the file again instead of overwriting what it holds.
+        if (try? data.write(to: indexURL, options: Self.writingOptions)) != nil {
             lock.lock()
             loadedModificationDate = Self.modificationDate(of: indexURL)
             lock.unlock()

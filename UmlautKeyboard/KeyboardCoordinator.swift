@@ -206,7 +206,12 @@ final class KeyboardCoordinator: NSObject {
     /// The host reports every keystroke, so the history is looked at once every two seconds at
     /// most (the pasteboard's change count itself is only read then, too).
     func pasteboardMayHaveChanged(force: Bool = false) {
-        guard hasFullAccess, settings.clipboardHistory else { return }
+        guard hasFullAccess else { return }
+        guard settings.clipboardHistory else {
+            // Switched off: nothing new is read, but what was kept still expires.
+            if force { clipboard.prune() }
+            return
+        }
         let now = CACurrentMediaTime()
         guard force || view.isClipboardVisible || now - lastPasteboardCheck >= 2 else { return }
         lastPasteboardCheck = now

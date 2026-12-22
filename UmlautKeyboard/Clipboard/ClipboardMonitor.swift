@@ -51,9 +51,12 @@ final class ClipboardMonitor {
     }
 
     /// Reads the pasteboard and stores what it holds. Text wins over images when a clip carries
-    /// both (a copied web selection comes with its rendering).
+    /// both (a copied web selection comes with its rendering). Clips marked as secret and API
+    /// keys are left alone.
     private func capture() -> ClipboardItem? {
+        guard !ClipboardHistory.isConfidential(types: pasteboard.types) else { return nil }
         if pasteboard.hasStrings, let s = pasteboard.string, ClipboardHistory.isStorable(s) {
+            guard !ClipboardHistory.isAPIKey(s) else { return nil }
             return history.addText(s)
         }
         if pasteboard.hasImages, let (type, data) = imageData() {
