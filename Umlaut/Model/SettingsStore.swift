@@ -56,6 +56,8 @@ final class SettingsStore: ObservableObject {
     @Published var staggeredRows = false { didSet { write { settings.staggeredRows = staggeredRows } } }
     /// Digits above the letters.
     @Published var numberRow = false { didSet { write { settings.numberRow = numberRow } } }
+    /// An emoji key to the right of the comma key.
+    @Published var emojiKey = false { didSet { write { settings.emojiKey = emojiKey } } }
 
     func isEnabled(_ language: KeyboardLanguage) -> Bool { enabledLanguages.contains(language) }
 
@@ -186,6 +188,7 @@ final class SettingsStore: ObservableObject {
         germanUmlautKeys = settings.germanUmlautKeys
         staggeredRows = settings.staggeredRows
         numberRow = settings.numberRow
+        emojiKey = settings.emojiKey
         clipboardHistory = settings.clipboardHistory
         clipboardRetention = settings.clipboardRetention
         aiEnabled = settings.aiEnabled

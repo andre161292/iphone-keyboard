@@ -113,6 +113,20 @@ final class LayoutTests: XCTestCase {
         XCTAssertTrue(GermanLayouts.symbols().rows[3].keys.contains { $0.id == "comma" })
     }
 
+    func testOptionalEmojiKeySitsRightOfTheComma() {
+        func ids(_ options: LayoutOptions, _ layer: KeyboardLayer = .letters) -> [String] {
+            KeyboardLayouts.layout(for: layer, options: options).rows.last!.keys.map(\.id)
+        }
+        XCTAssertEqual(ids(LayoutOptions(needsGlobeKey: false, emojiKeyAfterComma: true)), ["123", "comma", "emoji", "space", ".", "return"])
+        XCTAssertEqual(ids(LayoutOptions(needsGlobeKey: true, emojiKeyAfterComma: true)), ["123", "globe", "comma", "emoji", "space", ".", "return"])
+        XCTAssertEqual(ids(LayoutOptions(needsGlobeKey: false, emojiKeyAfterComma: true), .symbols), ["ABC", "comma", "emoji", "space", ".", "return"])
+        // Never two of them, with or without the comma key.
+        XCTAssertEqual(ids(LayoutOptions(needsGlobeKey: false, showsCommaKey: false, emojiKeyAfterComma: true)), ["123", "emoji", "space", ".", "return"])
+        XCTAssertEqual(ids(LayoutOptions(needsGlobeKey: false, emojiOnCommaKey: false, emojiKeyAfterComma: true)), ["123", "comma", "emoji", "space", ".", "return"])
+        XCTAssertFalse(ids(LayoutOptions(needsGlobeKey: false)).contains("emoji"))
+        XCTAssertFalse(KeyboardSettings(defaults: UserDefaults(suiteName: "emoji-key-\(UUID())")!).emojiKey)
+    }
+
     func testEmojiKeyFoldsIntoCommaKeyUnlessSeparated() {
         func bottom(_ options: LayoutOptions) -> [Key] { GermanLayouts.letters(options: options).rows[3].keys }
         func comma(in keys: [Key]) -> Key? { keys.first { $0.id == "comma" } }

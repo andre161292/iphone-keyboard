@@ -323,7 +323,8 @@ final class KeyboardCoordinator: NSObject {
                                     language: language, showsLanguageName: settings.hasMultipleLanguages,
                                     germanUmlautKeys: settings.germanUmlautKeys,
                                     staggeredRows: settings.staggeredRows,
-                                    numberRow: settings.numberRow)
+                                    numberRow: settings.numberRow,
+                                    emojiKeyAfterComma: settings.emojiKey)
         // Called after every keystroke (the host reports each edit back); only a real change
         // is worth a layout pass.
         guard options != layoutOptions || lastOptions == nil else { return }

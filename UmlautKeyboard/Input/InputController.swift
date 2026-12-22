@@ -756,6 +756,12 @@ final class InputController {
     }
 
     func insertAlternate(_ text: String, for key: Key) {
+        if key.id == GermanLayouts.period.id {
+            // Its bubble is the quick way to punctuation: same spacing, quotes and correction of
+            // the word before as with the keys on the symbol layer.
+            insertCharacter(text, fromKey: key)
+            return
+        }
         defer { returnToLettersIfDone(after: text) }
         if case .swipe = lastCommit { lastCommit = nil }
         autoSpacePending = false

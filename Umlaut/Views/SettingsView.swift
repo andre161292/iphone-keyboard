@@ -106,10 +106,12 @@ struct SettingsView: View {
                 Toggle("Kommataste neben Leertaste", isOn: $settings.commaKey)
                 Toggle("Emoji durch Halten der Kommataste", isOn: $settings.emojiOnCommaKey)
                     .disabled(!settings.commaKey)
+                Toggle("Emoji-Taste neben dem Komma", isOn: $settings.emojiKey)
+                    .accessibilityIdentifier("emoji-key")
             } header: {
                 Text("Komma und Emoji")
             } footer: {
-                Text("Eine Taste für beides: Tippen schreibt ein Komma, Halten öffnet die Emoji-Tastatur. Ausgeschaltet gibt es eine eigene Emoji-Taste – sie erscheint anstelle der Globus-Taste, wenn keine weitere Tastatur eingerichtet ist.")
+                Text("Eine Taste für beides: Tippen schreibt ein Komma, Halten öffnet die Emoji-Tastatur. Die Emoji-Taste neben dem Komma gibt es auf Wunsch zusätzlich, die Leertaste wird dafür kürzer. Ist beides ausgeschaltet, erscheint eine Emoji-Taste anstelle der Globus-Taste, wenn keine weitere Tastatur eingerichtet ist.")
             }
 
             Section {
@@ -140,7 +142,8 @@ struct SettingsView: View {
                                 showsLanguageName: settings.enabledLanguages.count > 1,
                                 germanUmlautKeys: settings.germanUmlautKeys,
                                 staggeredRows: settings.staggeredRows,
-                                numberRow: settings.numberRow)
+                                numberRow: settings.numberRow,
+                                emojiKey: settings.emojiKey)
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                     .listRowBackground(Color.clear)
                     .animation(.easeInOut(duration: 0.25), value: settings.keySize)

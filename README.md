@@ -78,8 +78,9 @@ release asset on `v*` tags) for SideStore, AltStore or iloader, which re-sign it
 `[✦] [clipboard]   word | WORD | word   [DE] [hide]` – every action exists once and is one tap
 away: the assistant (while it is on), the clipboard history (while it is kept), up to three
 suggestions with the primary one bold in the middle, the language badge (while several typing
-languages are enabled; a tap switches) and hide-keyboard. Emoji sit on the comma key (hold) or a
-key of their own. While a glide is in flight the words give way to a live preview of the word
+languages are enabled; a tap switches) and hide-keyboard. Emoji sit on the comma key (hold), a
+key of their own to its right (`KeyboardSettings.emojiKey`), or both. Holding the period key opens two rows of
+punctuation; the lower one ends in a gear that opens the app's settings. While a glide is in flight the words give way to a live preview of the word
 being traced, decoded off the main thread a few times a second. The strip's bottom 6 pt belong to
 the top row of keys: a fast thumb that lands a little high types the key instead of picking a word.
 

@@ -50,7 +50,11 @@ enum LayoutParts {
     static let punctuationWidth: CGFloat = 1.35
     static let symbolFunctionWidth: CGFloat = 1.25
     static let symbolBackspace = Key(id: "backspace", action: .backspace, label: "⌫", width: symbolFunctionWidth, isFunction: true, symbolName: "delete.left")
-    static let period = Key.symbol(".", alternates: ["…", ",", "?", "!", ";", ":"])
+    /// The hold bubble has two rows (see `KeyGridView`): the first `periodLowerRowCount` symbols
+    /// are the lower one, each row starting at the key.
+    static let period = Key.symbol(".", alternates: ["?", ",", "!", "#", ")", "(", "/", ";",
+                                                     "@", "'", ":", "-", "\"", "+", "%", "&"])
+    static let periodLowerRowCount = 8
     static let comma = Key(id: "comma", action: .character(","), label: ",", alternates: [";", ":"], width: 1)
     /// Comma key that doubles as the emoji key: tap types ",", holding opens the emoji picker.
     /// Same id as `comma` so the key view (and UI tests) keep addressing it as the comma key.
@@ -112,12 +116,14 @@ enum LayoutParts {
         // comma key (or in e-mail fields, where "@" replaces it) the separate key comes back.
         let emojiOnComma = options.showsEmojiKey && options.emojiOnCommaKey && showsComma
         if options.needsGlobeKey { keys.append(globe) }
-        if options.showsEmojiKey && !options.needsGlobeKey && !emojiOnComma { keys.append(emoji) }
+        let emojiNextToSpace = options.showsEmojiKey && options.emojiKeyAfterComma
+        if options.showsEmojiKey && !options.needsGlobeKey && !emojiOnComma && !emojiNextToSpace { keys.append(emoji) }
         if options.isEmailOrURL {
             keys.append(Key(id: "at", action: .character("@"), label: "@", width: 1))
         } else if showsComma {
             keys.append(emojiOnComma ? commaEmoji : comma)
         }
+        if emojiNextToSpace { keys.append(emoji.resized(1)) }
         keys.append(space(options: options))
         if options.isEmailOrURL {
             let domains = options.language == .german ? ["de", "com", "net", "org", "eu"] : ["com", "net", "org", "edu", "co.uk"]
@@ -182,6 +188,7 @@ public enum GermanLayouts {
     public static let toLetters = LayoutParts.toLetters
     public static let toExtra = LayoutParts.toExtra
     public static let period = LayoutParts.period
+    public static let periodLowerRowCount = LayoutParts.periodLowerRowCount
     public static let comma = LayoutParts.comma
     public static let commaEmoji = LayoutParts.commaEmoji
 

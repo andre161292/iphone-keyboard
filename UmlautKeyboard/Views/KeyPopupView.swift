@@ -55,6 +55,18 @@ final class KeyPopupView: UIView {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { false }
 
+    /// `options` holds the row next to the key first, then the one above it (if any), each from
+    /// left to right.
+    private var lowerCount = 0
+    private var growsLeft = false
+    private var hasTwoRows: Bool { lowerCount < options.count }
+    private var columnCount: Int { max(lowerCount, options.count - lowerCount) }
+
+    /// The column a row begins in: the shorter row leaves its gap at the end away from the key.
+    private func firstColumn(upper: Bool) -> Int {
+        growsLeft ? columnCount - (upper ? options.count - lowerCount : lowerCount) : 0
+    }
+
     /// Gap between the bubble and the key it grows out of.
     private static let stemHeight: CGFloat = 7
 
@@ -90,24 +102,41 @@ final class KeyPopupView: UIView {
     }
 
     /// Shows alternates in a row; `preferLeft` puts the extra options toward the left edge for keys on the right side.
-    func showAlternates(_ alternates: [String], keyFrame: CGRect, in container: CGRect, preferLeft: Bool) {
+    /// With `lowerRowCount` only that many stay in the row next to the key and the rest form a
+    /// second one above; both start at the key.
+    func showAlternates(_ alternates: [String], keyFrame: CGRect, in container: CGRect, preferLeft: Bool,
+                        lowerRowCount: Int? = nil) {
         isExpanded = true
         self.keyFrame = keyFrame
         options = alternates
         selectedIndex = 0
         optionWidth = max(keyFrame.width * 1.1, 38)
         let pad = Self.sidePadding
-        let w = optionWidth * CGFloat(alternates.count) + pad * 2
-        let (y, h) = Self.bubbleSpan(for: keyFrame, in: container)
+        lowerCount = min(max(lowerRowCount ?? alternates.count, 1), alternates.count)
+        growsLeft = preferLeft
+        if hasTwoRows {
+            // A long row gets narrower cells rather than moving away from the key: the option
+            // selected first has to stay under the finger.
+            let reach = preferLeft ? keyFrame.maxX - container.minX : container.maxX - keyFrame.minX
+            optionWidth = min(optionWidth, max((reach - pad - 2) / CGFloat(columnCount), 24))
+        }
+        let w = optionWidth * CGFloat(columnCount) + pad * 2
+        var (y, h) = Self.bubbleSpan(for: keyFrame, in: container)
+        let fontSize = min(24, h * 0.5)
+        if hasTwoRows {
+            let second = h - 8
+            y -= second
+            h += second
+        }
         // The cell nearest the key lines up with the key itself, so the stem grows straight out of it.
         var x = preferLeft ? keyFrame.maxX + pad - w : keyFrame.minX - pad
         x = min(max(x, container.minX + 2), container.maxX - w - 2)
         if preferLeft {
-            options = alternates.reversed()
-            selectedIndex = options.count - 1
+            options = Array(alternates.prefix(lowerCount).reversed()) + Array(alternates.dropFirst(lowerCount).reversed())
+            selectedIndex = lowerCount - 1
         }
         bubbleRect = CGRect(x: x, y: y, width: w, height: h)
-        rebuildLabels(fontSize: min(24, h * 0.5))
+        rebuildLabels(fontSize: fontSize)
         layoutBubble()
         present()
     }
@@ -118,7 +147,10 @@ final class KeyPopupView: UIView {
     func select(at point: CGPoint) -> Bool {
         guard isExpanded, options.count > 1 else { return false }
         let rel = point.x - bubbleRect.minX - Self.sidePadding
-        let idx = max(0, min(options.count - 1, Int(floor(rel / optionWidth))))
+        let column = Int(floor(rel / optionWidth))
+        let upper = hasTwoRows && point.y < bubbleRect.midY
+        let row = upper ? lowerCount..<options.count : 0..<lowerCount
+        let idx = row.lowerBound + max(0, min(row.count - 1, column - firstColumn(upper: upper)))
         guard idx != selectedIndex else { return false }
         selectedIndex = idx
         updateHighlights()
@@ -266,8 +298,11 @@ final class KeyPopupView: UIView {
 
         if isExpanded {
             for (i, l) in labels.enumerated() {
-                l.frame = CGRect(x: b.minX + Self.sidePadding + CGFloat(i) * optionWidth,
-                                 y: b.minY + 4, width: optionWidth, height: b.height - 8)
+                let upper = i >= lowerCount
+                let column = firstColumn(upper: upper) + (upper ? i - lowerCount : i)
+                let height = (b.height - 8) / (hasTwoRows ? 2 : 1)
+                l.frame = CGRect(x: b.minX + Self.sidePadding + CGFloat(column) * optionWidth,
+                                 y: b.minY + 4 + (hasTwoRows && !upper ? height : 0), width: optionWidth, height: height)
             }
         } else {
             labels.first?.frame = b.insetBy(dx: 2, dy: 2)

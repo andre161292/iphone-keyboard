@@ -25,6 +25,7 @@ struct KeyboardPreview: View {
     var germanUmlautKeys = true
     var staggeredRows = false
     var numberRow = false
+    var emojiKey = false
 
     @Environment(\.colorScheme) private var environmentScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -40,7 +41,8 @@ struct KeyboardPreview: View {
         KeyboardLayouts.letters(options: LayoutOptions(showsCommaKey: showsCommaKey, emojiOnCommaKey: emojiOnCommaKey,
                                                        language: language, showsLanguageName: showsLanguageName,
                                                        germanUmlautKeys: germanUmlautKeys,
-                                                       staggeredRows: staggeredRows, numberRow: numberRow))
+                                                       staggeredRows: staggeredRows, numberRow: numberRow,
+                                                       emojiKeyAfterComma: emojiKey))
     }
 
     private var isDark: Bool { (scheme ?? environmentScheme) == .dark }

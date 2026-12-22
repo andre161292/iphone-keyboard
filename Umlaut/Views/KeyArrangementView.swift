@@ -39,7 +39,8 @@ struct KeyArrangementView: View {
                                 showsLanguageName: settings.enabledLanguages.count > 1,
                                 germanUmlautKeys: settings.germanUmlautKeys,
                                 staggeredRows: staggered,
-                                numberRow: settings.numberRow)
+                                numberRow: settings.numberRow,
+                                emojiKey: settings.emojiKey)
                     .overlay {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .strokeBorder(settings.accent.color, lineWidth: isSelected ? 3 : 0)

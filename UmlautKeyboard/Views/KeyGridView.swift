@@ -81,8 +81,12 @@ final class KeyGridView: UIView {
 
     /// How long a finger rests on a key before its hold action / alternates bubble.
     static let longPressDelay: TimeInterval = 0.42
-    /// The bottom-row period key: its hold bubble ends in a gear that opens the app's settings.
+    /// The bottom-row period key: the lower row of its hold bubble ends in a gear that opens the
+    /// app's settings.
     static let settingsKeyID = "."
+    /// Period keys, the second one in e-mail and URL fields: a tap types the period, so the
+    /// bubble doesn't offer it again.
+    private static let periodKeyIDs: Set<String> = [settingsKeyID, "dot"]
 
     // MARK: Movement thresholds
 
@@ -757,16 +761,21 @@ final class KeyGridView: UIView {
         if kf.key.isLetter, delegate?.longPressNumbersEnabled ?? true, let digit = topRowDigits[kf.key.label] {
             options.append(digit)
         }
-        if let c = kf.key.character, kf.key.isLetter || !kf.key.alternates.isEmpty {
+        if let c = kf.key.character, kf.key.isLetter || !kf.key.alternates.isEmpty, !Self.periodKeyIDs.contains(kf.key.id) {
             let base = shifted ? String(c).uppercased() : String(c)
             if options.isEmpty { options.append(base) } else { options.append(base) }
         }
         options.append(contentsOf: kf.key.alternates.map { shifted ? $0.uppercased() : $0 })
         var seen = Set<String>()
         options = options.filter { seen.insert($0).inserted }
-        // The period key's bubble ends in a gear: the keyboard has no key to spare for a settings
-        // button, and a hold on "." is easy to find and never types anything by accident.
-        if kf.key.id == Self.settingsKeyID { options.append(KeyPopupView.settingsOption) }
+        // The lower row of the period key's bubble ends in a gear: the keyboard has no key to
+        // spare for a settings button, and sliding straight along the row reaches it.
+        var lowerRowCount: Int?
+        if kf.key.id == Self.settingsKeyID {
+            let count = min(GermanLayouts.periodLowerRowCount, options.count)
+            options.insert(KeyPopupView.settingsOption, at: count)
+            lowerRowCount = count + 1
+        }
 
         if options.count <= 1 {
             delegate?.keyGrid(self, didLongPress: kf.key)
@@ -782,7 +791,7 @@ final class KeyGridView: UIView {
         }
         state.mode = .alternates
         let preferLeft = kf.frame.midX > bounds.midX
-        popup.showAlternates(options, keyFrame: kf.frame, in: popupArea, preferLeft: preferLeft)
+        popup.showAlternates(options, keyFrame: kf.frame, in: popupArea, preferLeft: preferLeft, lowerRowCount: lowerRowCount)
         feedback.selectionTick()
     }
 

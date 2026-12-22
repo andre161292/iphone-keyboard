@@ -142,12 +142,15 @@ public struct LayoutOptions: Hashable, Sendable {
     public var staggeredRows: Bool
     /// Adds a row 1 … 0 above the letters. The other layers have their digits anyway.
     public var numberRow: Bool
+    /// Adds an emoji key between the comma (or "@") key and the space bar, whatever a hold on
+    /// the comma key does. It replaces the emoji key next to the layer switch.
+    public var emojiKeyAfterComma: Bool
 
     public init(needsGlobeKey: Bool = true, showsEmojiKey: Bool = true, isEmailOrURL: Bool = false,
                 showsCommaKey: Bool = true, emojiOnCommaKey: Bool = true,
                 language: KeyboardLanguage = .default, showsLanguageName: Bool = false,
                 germanUmlautKeys: Bool = true, staggeredRows: Bool = false,
-                numberRow: Bool = false) {
+                numberRow: Bool = false, emojiKeyAfterComma: Bool = false) {
         self.needsGlobeKey = needsGlobeKey
         self.showsEmojiKey = showsEmojiKey
         self.isEmailOrURL = isEmailOrURL
@@ -158,5 +161,6 @@ public struct LayoutOptions: Hashable, Sendable {
         self.germanUmlautKeys = germanUmlautKeys
         self.staggeredRows = staggeredRows
         self.numberRow = numberRow
+        self.emojiKeyAfterComma = emojiKeyAfterComma
     }
 }

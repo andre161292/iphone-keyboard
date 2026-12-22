@@ -198,12 +198,12 @@ final class KeyGridViewTests: XCTestCase {
         XCTAssertEqual(recorder.alternates, [], "the gear types nothing")
         XCTAssertEqual(recorder.taps, [])
 
-        // Released over the key itself the bubble still types the period.
+        // Released over the key itself the bubble types the first symbol, never the period again.
         let plain = press(".")
         spin(0.5)
         release(plain)
         spin(0.02)
-        XCTAssertEqual(recorder.alternates, ["."])
+        XCTAssertEqual(recorder.alternates, ["?"])
         XCTAssertEqual(recorder.settingsRequests, 1)
     }
 
@@ -646,6 +646,30 @@ final class KeyPopupShapeTests: XCTestCase {
         let wide = CGRect(x: 80, y: 160, width: 200, height: 42)
         popup.showAlternates(["a", "b", "c"], keyFrame: wide, in: container, preferLeft: false)
         assertOutlineIsWellFormed(popup, "alternates on a wide key")
+    }
+
+    /// The period bubble has two rows. The first option sits over the key, sliding left walks along
+    /// the row the finger is level with, and every symbol of either row can be reached.
+    func testPeriodBubbleReachesEverySymbolInBothRows() {
+        let lower = ["?", ",", "!", "#", ")", "(", "/", ";"], upper = ["@", "'", ":", "-", "\"", "+", "%", "&"]
+        XCTAssertEqual(GermanLayouts.period.alternates, lower + upper)
+        for width in [CGFloat(375), 402] {
+            let container = CGRect(x: 0, y: -32, width: width, height: 248)
+            let key = CGRect(x: width - 109, y: 169, width: 29, height: 43)
+            let popup = makePopup()
+            popup.showAlternates(lower + [KeyPopupView.settingsOption] + upper, keyFrame: key, in: container,
+                                 preferLeft: true, lowerRowCount: lower.count + 1)
+            assertOutlineIsWellFormed(popup, "two rows")
+            XCTAssertEqual(popup.selectedOption, "?")
+            for (row, y) in [(lower + [KeyPopupView.settingsOption], key.midY), (upper, key.minY - 70)] {
+                var seen: [String] = []
+                for x in stride(from: key.midX, to: 0, by: -4) {
+                    popup.select(at: CGPoint(x: x, y: y))
+                    if let option = popup.selectedOption, seen.last != option { seen.append(option) }
+                }
+                XCTAssertEqual(seen, row, "width \(width)")
+            }
+        }
     }
 
     /// Under the short strip of iOS 26 the bubble of a top-row key reaches down over the key
