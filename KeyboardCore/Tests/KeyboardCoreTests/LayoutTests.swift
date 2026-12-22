@@ -28,6 +28,7 @@ final class LayoutTests: XCTestCase {
         for c in ["ä", "ö", "ü"] as [Character] { XCTAssertFalse(letters.contains(c), "\(c) still has a key") }
         func alternates(_ c: Character) -> [String] { layout.letterKeys.first { $0.character == c }!.alternates }
         XCTAssertEqual(alternates("u").first, "ü")
+        XCTAssertEqual(alternates("u").filter { $0 == "ü" }.count, 1)
         XCTAssertEqual(alternates("o").first, "ö")
         XCTAssertEqual(alternates("a").first, "ä")
         XCTAssertTrue(alternates("u").contains("ú"), "the accents stay behind the umlaut")
@@ -119,7 +120,7 @@ final class LayoutTests: XCTestCase {
         }
         XCTAssertEqual(ids(LayoutOptions(needsGlobeKey: false, emojiKeyAfterComma: true)), ["123", "comma", "emoji", "space", ".", "return"])
         XCTAssertEqual(ids(LayoutOptions(needsGlobeKey: true, emojiKeyAfterComma: true)), ["123", "globe", "comma", "emoji", "space", ".", "return"])
-        XCTAssertEqual(ids(LayoutOptions(needsGlobeKey: false, emojiKeyAfterComma: true), .symbols), ["ABC", "comma", "emoji", "space", ".", "return"])
+        XCTAssertEqual(ids(LayoutOptions(needsGlobeKey: false, emojiKeyAfterComma: true), .symbols), ["ABC", "comma", "1234", "space", "sym.", "return"])
         // Never two of them, with or without the comma key.
         XCTAssertEqual(ids(LayoutOptions(needsGlobeKey: false, showsCommaKey: false, emojiKeyAfterComma: true)), ["123", "emoji", "space", ".", "return"])
         XCTAssertEqual(ids(LayoutOptions(needsGlobeKey: false, emojiOnCommaKey: false, emojiKeyAfterComma: true)), ["123", "comma", "emoji", "space", ".", "return"])
@@ -171,26 +172,52 @@ final class LayoutTests: XCTestCase {
     }
     // MARK: Symbol layers
 
-    func testSymbolPunctuationRowMatchesSystemKeyboard() {
-        for layout in [GermanLayouts.symbols(), GermanLayouts.extraSymbols()] {
-            let row = layout.rows[2]
-            XCTAssertEqual(row.keys.map(\.label), ["#+=", ".", ",", "?", "!", "'"] .enumerated().map { $0.offset == 0 ? (layout.layer == .symbols ? "#+=" : "123") : $0.element } + ["⌫"])
-            XCTAssertEqual(row.keys.first?.action, .switchLayer(layout.layer == .symbols ? .extraSymbols : .symbols))
-            XCTAssertEqual(row.keys.last?.action, .backspace)
+    private func labels(_ layout: KeyboardLayout) -> [String] { layout.rows.map { $0.keys.map(\.label).joined(separator: " ") } }
 
-            let geometry = KeyboardGeometry(layout: layout, size: CGSize(width: 393, height: 216))
-            let frames = geometry.keyFrames.filter { row.keys.contains($0.key) }
-            // Layer switch on the left, backspace on the right, row spanning the full width like iOS.
-            XCTAssertEqual(frames.first?.key.action, row.keys.first?.action)
-            XCTAssertEqual(frames.last?.key.action, .backspace)
-            XCTAssertEqual(frames.first!.frame.minX, geometry.keyFrames[0].frame.minX, accuracy: 0.5)
-            XCTAssertEqual(frames.last!.frame.maxX, geometry.keyFrames[9].frame.maxX, accuracy: 0.5)
-            // The punctuation keys are wider than a digit and evenly spaced.
-            let punctuation = frames.dropFirst().dropLast()
-            for kf in punctuation { XCTAssertGreaterThan(kf.frame.width, geometry.unitWidth) }
-            let pitches = zip(punctuation, punctuation.dropFirst()).map { $1.frame.minX - $0.frame.minX }
-            for pitch in pitches { XCTAssertEqual(pitch, pitches[0], accuracy: 0.5) }
+    /// Both layers and the digit block are arranged like Gboard's.
+    func testSymbolLayersAndDigitBlock() {
+        let o = LayoutOptions(needsGlobeKey: false)
+        XCTAssertEqual(labels(GermanLayouts.symbols(options: o)),
+                       ["1 2 3 4 5 6 7 8 9 0", "@ # € _ & - + ( ) /", "=\\< * \" ' : ; ! ? ⌫", "ABC , 1234 Leerzeichen . Return"])
+        XCTAssertEqual(labels(GermanLayouts.extraSymbols(options: o)),
+                       ["~ ` | • √ π ÷ × § ∆", "£ ¥ $ ¢ ^ ° = { } \\", "?123 % © ® ™ ✓ [ ] ⌫", "ABC < 1234 Leerzeichen > Return"])
+        XCTAssertEqual(labels(EnglishLayouts.symbols(options: o))[1], "@ # $ _ & - + ( ) /")
+        XCTAssertEqual(labels(EnglishLayouts.extraSymbols(options: o))[1], "£ ¢ € ¥ ^ ° = { } \\")
+        XCTAssertEqual(labels(GermanLayouts.layout(for: .digits, options: o)), ["+ 1 2 3 %", "- 4 5 6 ␣", "* 7 8 9 ⌫", "ABC , !?# 0 = . Return"])
+        // Comma and period stay on the symbol layers whatever the letters show there.
+        let email = GermanLayouts.symbols(options: LayoutOptions(isEmailOrURL: true, showsCommaKey: false))
+        XCTAssertTrue(email.rows[3].keys.contains { $0.action == .character(",") } && email.rows[3].keys.contains { $0.action == .character(".") })
+        // Every row fills the width, the digit block's too, with and without a globe key.
+        for globe in [true, false] {
+            for layer in [KeyboardLayer.symbols, .extraSymbols, .digits] {
+                let g = KeyboardGeometry(layout: GermanLayouts.layout(for: layer, options: LayoutOptions(needsGlobeKey: globe)), size: CGSize(width: 393, height: 216))
+                for row in g.layout.rows {
+                    XCTAssertEqual(g.keyFrame(for: row.keys.first!)!.frame.minX, 3, accuracy: 0.5, "\(layer)")
+                    XCTAssertEqual(g.keyFrame(for: row.keys.last!)!.frame.maxX, 390, accuracy: 0.5, "\(layer)")
+                }
+            }
         }
+    }
+
+    func testSymbolsOnAHold() {
+        func hold(_ c: String, _ options: LayoutOptions, shifted: Bool = false, symbols: Bool = true) -> String {
+            KeyboardLayouts.letters(options: options).letterKeys.first { $0.label == c }!.holdOptions(shifted: shifted, symbols: symbols).joined()
+        }
+        let de = LayoutOptions(), en = LayoutOptions(language: .english)
+        XCTAssertEqual("asdfghjklöä".compactMap { c in KeyboardLayouts.letters().letterKeys.first { $0.label == String(c) }?.holdSymbol }.joined(), "@#€_&-+()/~")
+        XCTAssertEqual("yxcvbnm".compactMap { c in KeyboardLayouts.letters().letterKeys.first { $0.label == String(c) }?.holdSymbol }.joined(), "*\"':;!?")
+        XCTAssertEqual(hold("a", de), "ä@âàáæãåā")
+        XCTAssertEqual(hold("s", de, shifted: true), "ẞ#ŚŠ")
+        XCTAssertEqual(hold("r", de), "4")
+        XCTAssertEqual(hold("ü", de), "")
+        XCTAssertEqual(hold("a", en), "@àáâäæãåā")
+        XCTAssertEqual(hold("d", en), "$")
+        // With a number row the top letters offer symbols instead of the digits.
+        let row = LayoutOptions(numberRow: true)
+        XCTAssertEqual(["q", "w", "e", "u", "ü"].map { hold($0, row) }, ["%", "\\", "|éèêëė", "ü<ûùúū", "°"])
+        // Switched off, only the accents are left, behind the letter itself.
+        XCTAssertEqual(hold("n", de, symbols: false), "nñń")
+        XCTAssertEqual(hold("r", de, symbols: false), "")
     }
 
     /// Key views are keyed by id, so a layout that repeats a character must not repeat an id.

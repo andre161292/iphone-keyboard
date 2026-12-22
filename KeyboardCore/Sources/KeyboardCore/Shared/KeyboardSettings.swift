@@ -200,6 +200,7 @@ public final class KeyboardSettings: @unchecked Sendable {
     public var sound: Bool { get { defaults.bool(forKey: Keys.sound) } set { defaults.set(newValue, forKey: Keys.sound) } }
     public var swipeTrail: Bool { get { defaults.bool(forKey: Keys.swipeTrail) } set { defaults.set(newValue, forKey: Keys.swipeTrail) } }
     public var learnWords: Bool { get { defaults.bool(forKey: Keys.learnWords) } set { defaults.set(newValue, forKey: Keys.learnWords) } }
+    /// Holding a letter offers its symbol (or digit), see `Key.holdSymbol`.
     public var longPressNumbers: Bool { get { defaults.bool(forKey: Keys.longPressNumbers) } set { defaults.set(newValue, forKey: Keys.longPressNumbers) } }
     /// Shows a comma key left of the space bar.
     public var commaKey: Bool { get { defaults.bool(forKey: Keys.commaKey) } set { defaults.set(newValue, forKey: Keys.commaKey) } }

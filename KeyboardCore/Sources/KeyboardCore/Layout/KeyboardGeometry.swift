@@ -103,12 +103,15 @@ public struct KeyboardGeometry: Hashable, Sendable {
         unitWidth = unit
         let rowCount = CGFloat(layout.rows.count)
         let usableHeight = size.height - metrics.topInset - metrics.bottomInset
-        let rh = (usableHeight - verticalGap * (rowCount - 1)) / rowCount
-        rowHeight = rh
+        // The height of an ordinary row; `rowHeight` describes those, the letters among them.
+        let fullHeight = (usableHeight - verticalGap * (rowCount - 1)) / layout.rows.reduce(CGFloat(0)) { $0 + $1.heightFactor }
+        rowHeight = fullHeight
 
         var frames: [KeyFrame] = []
-        for (rowIndex, row) in layout.rows.enumerated() {
-            let y = metrics.topInset + CGFloat(rowIndex) * (rh + verticalGap)
+        var nextY = metrics.topInset
+        for row in layout.rows {
+            let y = nextY, rh = fullHeight * row.heightFactor
+            nextY += rh + verticalGap
             // Space bar (or any single width-1 flexible key marked "space") absorbs leftover width.
             let fixedWidths = row.keys.map { key -> CGFloat in
                 key.action == .space ? 0 : key.width * unit + (key.width - 1) * horizontalGap
@@ -156,7 +159,7 @@ public struct KeyboardGeometry: Hashable, Sendable {
     static func splits(_ layer: KeyboardLayer) -> Bool {
         switch layer {
         case .letters, .symbols, .extraSymbols: return true
-        case .numberPad, .decimalPad, .phonePad: return false
+        case .digits, .numberPad, .decimalPad, .phonePad: return false
         }
     }
 

@@ -9,7 +9,7 @@ import CoreGraphics
 /// asks for, because regular cells would leave a phone keyboard far too low.
 struct HoneycombGeometry {
     let keyFrames: [KeyFrame]
-    /// Cell width and distance between two rows.
+    /// Cell width and distance between two rows of ordinary height.
     let pitchX: CGFloat
     let pitchY: CGFloat
     /// Gap between two caps, the same in every direction.
@@ -18,11 +18,11 @@ struct HoneycombGeometry {
     init(layout: KeyboardLayout, size: CGSize, metrics: KeyboardGeometry.Metrics, splitGap: CGFloat) {
         let usableWidth = size.width - metrics.sideInset * 2 - splitGap
         let usableHeight = size.height - metrics.topInset - metrics.bottomInset
-        let rowCount = CGFloat(layout.rows.count)
+        let rowCount = layout.rows.reduce(CGFloat(0)) { $0 + $1.heightFactor }
         let pitch = usableWidth / layout.columns
         // Height of the slanted part: 30° from the horizontal, flatter where the rows are low.
         let tip = min(pitch / 2 * CGFloat(3).squareRoot() / 3, usableHeight * 0.45 / (rowCount + 0.45))
-        let rowPitch = (usableHeight - tip) / rowCount
+        let fullPitch = (usableHeight - tip) / rowCount
         let gap = metrics.horizontalGap * 0.8
         let slope = tip / (pitch / 2)
         // Moves the slanted edges as far apart as the upright ones.
@@ -30,8 +30,10 @@ struct HoneycombGeometry {
         let middle = metrics.sideInset + usableWidth / 2
 
         var frames: [KeyFrame] = []
+        var nextY = metrics.topInset
         for (index, row) in layout.rows.enumerated() {
-            let y = metrics.topInset + CGFloat(index) * rowPitch
+            let y = nextY, rowPitch = fullPitch * row.heightFactor
+            nextY += rowPitch
             let fixed = row.keys.reduce(CGFloat(0)) { $0 + ($1.action == .space ? 0 : $1.width) }
             let spaceWidth = max(1, layout.columns - row.leadingInset - fixed)
             var x = metrics.sideInset + row.leadingInset * pitch
@@ -65,7 +67,7 @@ struct HoneycombGeometry {
         }
         keyFrames = frames
         pitchX = pitch
-        pitchY = rowPitch
+        pitchY = fullPitch
         self.gap = gap
     }
 

@@ -84,9 +84,6 @@ final class KeyGridView: UIView {
     /// The bottom-row period key: the lower row of its hold bubble ends in a gear that opens the
     /// app's settings.
     static let settingsKeyID = "."
-    /// Period keys, the second one in e-mail and URL fields: a tap types the period, so the
-    /// bubble doesn't offer it again.
-    private static let periodKeyIDs: Set<String> = [settingsKeyID, "dot"]
 
     // MARK: Movement thresholds
 
@@ -175,16 +172,17 @@ final class KeyGridView: UIView {
     private var tapsBehindGlide: [(key: Key, point: CGPoint?)] = []
     private var lastShiftTap: CFTimeInterval = 0
     private(set) var isTrackpadMode = false
-    /// Digit reached by holding a top-row letter, by key label: q → 1 … p → 0 on every layout
-    /// (the sixth key is z on QWERTZ and y on QWERTY).
-    private var topRowDigits: [String: String] = [:]
 
-    private static func topRowDigits(for layout: KeyboardLayout) -> [String: String] {
-        guard layout.layer == .letters, let row = layout.rows.first else { return [:] }
-        let digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
-        var map: [String: String] = [:]
-        for (key, digit) in zip(row.keys.filter(\.isLetter), digits) { map[key.label] = digit }
-        return map
+    /// The small symbol on a cap: what a hold types first. For letters with ä/ö/ü/ß in front it is
+    /// the symbol behind that, which nothing else on the cap would tell.
+    private func hint(for key: Key, on layer: KeyboardLayer) -> String? {
+        if key.isLetter { return delegate?.longPressNumbersEnabled ?? true ? key.holdSymbol : nil }
+        switch layer {
+        case .letters, .symbols, .extraSymbols, .digits: break
+        case .numberPad, .decimalPad, .phonePad: return nil
+        }
+        guard key.character != nil, key.character != ",", let first = key.alternates.first, first.count == 1 else { return nil }
+        return Key.displayed(first)
     }
 
     init(theme: KeyboardTheme, feedback: Feedback) {
@@ -212,7 +210,6 @@ final class KeyGridView: UIView {
         let changedLayout = self.geometry?.layout != layout
         self.geometry = geometry
         keyMap = layout.layer == .letters ? KeyMap(geometry: geometry) : nil
-        topRowDigits = Self.topRowDigits(for: layout)
 
         if changedLayout {
             keyViews.values.forEach { $0.removeFromSuperview() }
@@ -237,8 +234,8 @@ final class KeyGridView: UIView {
             let v = keyViews[kf.key.id]
             v?.frame = kf.frame
             v?.setShape(of: kf)
-            v?.isCompact = geometry.rowHeight < 40
-            v?.hint = (delegate?.longPressNumbersEnabled ?? true) && layout.layer == .letters ? topRowDigits[kf.key.label] : nil
+            v?.isCompact = min(geometry.rowHeight, kf.frame.height) < 40
+            v?.hint = hint(for: kf.key, on: layout.layer)
         }
         trail.frame = bounds
         layoutPopup()
@@ -757,18 +754,7 @@ final class KeyGridView: UIView {
             delegate?.keyGrid(self, didLongPress: kf.key)
             return
         }
-        var options: [String] = []
-        let shifted = shiftState.isActive && kf.key.isLetter
-        if kf.key.isLetter, delegate?.longPressNumbersEnabled ?? true, let digit = topRowDigits[kf.key.label] {
-            options.append(digit)
-        }
-        if let c = kf.key.character, kf.key.isLetter || !kf.key.alternates.isEmpty, !Self.periodKeyIDs.contains(kf.key.id) {
-            let base = shifted ? String(c).uppercased() : String(c)
-            if options.isEmpty { options.append(base) } else { options.append(base) }
-        }
-        options.append(contentsOf: kf.key.alternates.map { shifted ? $0.uppercased() : $0 })
-        var seen = Set<String>()
-        options = options.filter { seen.insert($0).inserted }
+        var options = kf.key.holdOptions(shifted: shiftState.isActive, symbols: delegate?.longPressNumbersEnabled ?? true)
         // The lower row of the period key's bubble ends in a gear: the keyboard has no key to
         // spare for a settings button, and sliding straight along the row reaches it.
         var lowerRowCount: Int?
@@ -778,7 +764,7 @@ final class KeyGridView: UIView {
             lowerRowCount = count + 1
         }
 
-        if options.count <= 1 {
+        if options.isEmpty {
             delegate?.keyGrid(self, didLongPress: kf.key)
             if kf.key.action == .space {
                 // Holding space arms cursor movement; the following drag moves the caret.

@@ -18,30 +18,36 @@ public enum KeyAction: Hashable, Sendable {
 public enum KeyboardLayer: String, Hashable, Sendable, CaseIterable {
     case letters
     case symbols       // 123
-    case extraSymbols  // #+=
+    case extraSymbols  // =\<
+    /// Digits in a block with the operators beside them, opened from the symbol layers.
+    case digits
     case numberPad
     case decimalPad
     case phonePad
 }
 
 public struct Key: Hashable, Identifiable, Sendable {
-    public let id: String
-    public let action: KeyAction
+    public internal(set) var id: String
+    public internal(set) var action: KeyAction
     /// Label shown on the cap. For letters this is the lowercase form.
-    public let label: String
+    public internal(set) var label: String
     /// Long-press variants (the base character is inserted by the popup automatically).
-    public let alternates: [String]
+    public internal(set) var alternates: [String]
     /// Width relative to a standard letter key.
-    public let width: CGFloat
+    public internal(set) var width: CGFloat
     /// True for a-z / umlauts: participates in swipe decoding and shift.
-    public let isLetter: Bool
+    public internal(set) var isLetter: Bool
     /// Rendered with the darker "function key" style.
-    public let isFunction: Bool
+    public internal(set) var isFunction: Bool
     /// SF Symbol name for function keys.
-    public let symbolName: String?
+    public internal(set) var symbolName: String?
     /// Fired by holding the key instead of showing `alternates` (e.g. emoji on the comma key).
     /// The tap action is not performed when the hold fires.
-    public let longPressAction: KeyAction?
+    public internal(set) var longPressAction: KeyAction?
+    /// Letters: the symbol a hold offers besides `alternates`, shown small on the cap.
+    public internal(set) var holdSymbol: String?
+    /// Where `holdSymbol` goes among the alternates: behind ä/ö/ü/ß on German keys, else first.
+    public internal(set) var holdSymbolIndex = 0
 
     public init(id: String? = nil,
                 action: KeyAction,
@@ -69,8 +75,33 @@ public struct Key: Hashable, Identifiable, Sendable {
         return nil
     }
 
-    static func letter(_ c: String, alternates: [String] = []) -> Key {
-        Key(action: .character(c), label: c, alternates: alternates, isLetter: true)
+    static func letter(_ c: String, hold symbol: String? = nil, at index: Int = 0, alternates: [String] = []) -> Key {
+        var key = Key(action: .character(c), label: c, alternates: alternates, isLetter: true)
+        key.holdSymbol = symbol
+        key.holdSymbolIndex = index
+        return key
+    }
+
+    /// What holding the key offers, the option selected first in front. The key's own character is
+    /// not among it, a tap types that – except for a letter whose symbol is switched off
+    /// (`symbols`), where only its accents are left.
+    public func holdOptions(shifted: Bool = false, symbols: Bool = true) -> [String] {
+        // "ß".uppercased() is "SS".
+        func cased(_ s: String) -> String { shifted && isLetter ? (s == "ß" ? "ẞ" : s.uppercased()) : s }
+        var options = alternates.map(cased)
+        if isLetter {
+            if symbols, let holdSymbol {
+                options.insert(holdSymbol, at: min(holdSymbolIndex, options.count))
+            } else if !options.isEmpty {
+                options.insert(cased(label), at: 0)
+            }
+        }
+        return options
+    }
+
+    /// `text` as it should look on a cap: some symbols would otherwise be drawn as emoji.
+    public static func displayed(_ text: String) -> String {
+        text.count == 1 && "♥♠♦♣★♪↑↓←→".contains(text) ? text + "\u{FE0E}" : text
     }
 
     /// `id` distinguishes keys that type the same character twice in one layout (the punctuation
@@ -92,6 +123,8 @@ public struct KeyRow: Hashable, Sendable {
     /// Same rows with staggered keys: the flanking keys sit at the edges with their own width, and
     /// the leftover becomes a wider gap next to each. Wins over `stretchesFlankKeys`.
     public var spreadsFlankKeys: Bool
+    /// Height relative to the other rows (the number row is lower).
+    public var heightFactor: CGFloat = 1
 
     public init(_ keys: [Key], leadingInset: CGFloat = 0, trailingInset: CGFloat = 0, stretchesFlankKeys: Bool = false,
                 spreadsFlankKeys: Bool = false) {

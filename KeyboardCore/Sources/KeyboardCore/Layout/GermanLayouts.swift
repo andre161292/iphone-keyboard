@@ -5,6 +5,7 @@ import CoreGraphics
 public enum KeyboardLayouts {
     public static func layout(for layer: KeyboardLayer, options: LayoutOptions = LayoutOptions()) -> KeyboardLayout {
         var result = familyLayout(for: layer, options: options)
+        if options.numberRow, layer == .letters { result = replacingDigitHolds(in: result) }
         switch options.arrangement {
         case .grid: break
         case .staggered: result = StaggeredArrangement.apply(to: result, compactShift: options.compactShift)
@@ -17,7 +18,18 @@ public enum KeyboardLayouts {
     /// The ten digits span the whole width, also above eleven columns.
     private static func addingNumberRow(to layout: KeyboardLayout) -> KeyboardLayout {
         let digits = LayoutParts.digitRow.map { $0.resized(layout.columns / CGFloat(LayoutParts.digitRow.count)) }
-        return KeyboardLayout(layer: layout.layer, rows: [KeyRow(digits)] + layout.rows, columns: layout.columns)
+        var row = KeyRow(digits)
+        row.heightFactor = LayoutParts.numberRowHeight
+        return KeyboardLayout(layer: layout.layer, rows: [row] + layout.rows, columns: layout.columns)
+    }
+
+    /// With digits on keys of their own, a hold on the top letters offers further symbols instead.
+    private static func replacingDigitHolds(in layout: KeyboardLayout) -> KeyboardLayout {
+        var rows = layout.rows
+        for (i, symbol) in zip(rows[0].keys.indices, ["%", "\\", "|", "=", "[", "]", "<", ">", "{", "}", "°"]) {
+            rows[0].keys[i].holdSymbol = symbol
+        }
+        return KeyboardLayout(layer: layout.layer, rows: rows, columns: layout.columns)
     }
 
     private static func familyLayout(for layer: KeyboardLayer, options: LayoutOptions) -> KeyboardLayout {
@@ -47,11 +59,13 @@ enum LayoutParts {
     static let emoji = Key(id: "emoji", action: .emoji, label: "☺", width: 1.25, isFunction: true, symbolName: "face.smiling")
     static let toSymbols = Key(id: "123", action: .switchLayer(.symbols), label: "123", width: 1.5, isFunction: true)
     static let toLetters = Key(id: "ABC", action: .switchLayer(.letters), label: "ABC", width: 1.5, isFunction: true)
-    static let toExtra = Key(id: "#+=", action: .switchLayer(.extraSymbols), label: "#+=", width: symbolFunctionWidth, isFunction: true)
-    static let toSymbolsFromExtra = Key(id: "123b", action: .switchLayer(.symbols), label: "123", width: symbolFunctionWidth, isFunction: true)
-    /// Punctuation row of the symbol layers: five keys framed by the layer switch and backspace,
-    /// sized so the row spans the full width like the system keyboard.
-    static let punctuationWidth: CGFloat = 1.35
+    static let toExtra = Key(id: "#+=", action: .switchLayer(.extraSymbols), label: "=\\<", width: symbolFunctionWidth, isFunction: true)
+    static let toSymbolsFromExtra = Key(id: "123b", action: .switchLayer(.symbols), label: "?123", width: symbolFunctionWidth, isFunction: true)
+    static let toDigits = Key(id: "1234", action: .switchLayer(.digits), label: "1234", width: 1, isFunction: true)
+    /// The number row is lower than the letters, which get the height it saves.
+    static let numberRowHeight: CGFloat = 0.7
+    /// The third row of the symbol layers: seven symbols framed by the layer switch and backspace,
+    /// which take what is left of the width.
     static let symbolFunctionWidth: CGFloat = 1.25
     static let symbolBackspace = Key(id: "backspace", action: .backspace, label: "⌫", width: symbolFunctionWidth, isFunction: true, symbolName: "delete.left")
     /// The hold bubble has two rows (see `KeyGridView`): the first `periodLowerRowCount` symbols
@@ -64,24 +78,92 @@ enum LayoutParts {
     /// Same id as `comma` so the key view (and UI tests) keep addressing it as the comma key.
     static let commaEmoji = Key(id: "comma", action: .character(","), label: ",", width: 1, longPressAction: .emoji)
 
-    static let superscripts: [String: [String]] = [
-        "1": ["¹", "½", "⅓", "¼"], "2": ["²", "⅔"], "3": ["³", "¾"], "0": ["°", "⁰"], "5": ["⁵"], "7": ["⁷"],
+    static let digitRow: [Key] = [
+        .symbol("1", alternates: ["¹", "½", "⅓", "¼", "⅕", "⅙", "⅐", "⅛", "⅑", "⅒"]), .symbol("2", alternates: ["²", "⅔", "⅖"]),
+        .symbol("3", alternates: ["³", "¾", "⅗", "⅜"]), .symbol("4", alternates: ["⁴", "⅘"]), .symbol("5", alternates: ["⁵", "⅚", "⅝"]),
+        .symbol("6", alternates: ["⁶"]), .symbol("7", alternates: ["⁷", "⅞"]), .symbol("8", alternates: ["⁸"]),
+        .symbol("9", alternates: ["⁹"]), .symbol("0", alternates: ["⁰", "ⁿ", "∅"]),
     ]
 
-    static let digitRow: [Key] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map { Key.symbol($0, alternates: superscripts[$0] ?? []) }
+    // MARK: Symbol layers
 
-    static let punctuationRow: [Key] = [
-        .symbol(".", id: "sym.", alternates: ["…"], width: punctuationWidth),
-        .symbol(",", id: "sym,", alternates: [";"], width: punctuationWidth),
-        .symbol("?", id: "sym?", alternates: ["¿"], width: punctuationWidth),
-        .symbol("!", id: "sym!", alternates: ["¡"], width: punctuationWidth),
-        .symbol("'", id: "sym'", alternates: ["‚", "‘", "’", "‹", "›", "`", "´"], width: punctuationWidth),
-    ]
+    // The arrangement of these layers, of the digit block and of the symbols on a hold follows
+    // Gboard's German and English keyboards.
 
-    static let extraRow1: [Key] = [
-        .symbol("["), .symbol("]"), .symbol("{"), .symbol("}"), .symbol("#"), .symbol("%", alternates: ["‰"]), .symbol("^"),
-        .symbol("*"), .symbol("+"), .symbol("=", alternates: ["≠", "≈"]),
-    ]
+    /// The two currencies a language swaps: its own is on the first layer.
+    private static func currency(_ language: KeyboardLanguage) -> Key {
+        language == .german ? .symbol("€", alternates: ["¢", "£", "$", "¥", "₱", "₹"]) : .symbol("$", alternates: ["¢", "£", "€", "¥", "₱", "₹"])
+    }
+
+    static func symbols(options: LayoutOptions) -> KeyboardLayout {
+        let row3: [Key] = [
+            .symbol("*", alternates: ["†", "‡", "★"]), .symbol("\"", alternates: ["„", "“", "”", "«", "»"]),
+            .symbol("'", alternates: ["‚", "‘", "’", "‹", "›"]), .symbol(":"), .symbol(";"),
+            .symbol("!", alternates: ["¡"]), .symbol("?", alternates: ["¿", "‽"]),
+        ]
+        let row2: [Key] = [
+            .symbol("@"), .symbol("#", alternates: ["№"]), currency(options.language), .symbol("_"), .symbol("&"),
+            .symbol("-", alternates: ["_", "–", "—", "·"]), .symbol("+", alternates: ["±"]),
+            .symbol("(", alternates: ["<", "{", "["]), .symbol(")", alternates: [">", "}", "]"]), .symbol("/"),
+        ]
+        return symbolLayer(.symbols, options: options, rows: [digitRow, row2, [toExtra] + row3 + [symbolBackspace]],
+                           beforeSpace: options.showsEmojiKey && options.emojiOnCommaKey ? commaEmoji : comma, afterSpace: symbolPeriod)
+    }
+
+    static func extraSymbols(options: LayoutOptions) -> KeyboardLayout {
+        let currencies: [Key] = options.language == .german
+            ? [.symbol("£"), .symbol("¥"), .symbol("$", alternates: ["¢", "£", "€", "¥", "₱", "₹"]), .symbol("¢")]
+            : [.symbol("£"), .symbol("¢"), .symbol("€"), .symbol("¥")]
+        let row3: [Key] = [
+            .symbol("%", alternates: ["‰", "℅"]), .symbol("©"), .symbol("®"), .symbol("™"), .symbol("✓"), .symbol("["), .symbol("]"),
+        ]
+        let row1: [Key] = [
+            .symbol("~"), .symbol("`"), .symbol("|"), .symbol("•", alternates: ["♪", "♥", "♠", "♦", "♣"]), .symbol("√"),
+            .symbol("π", alternates: ["Π", "μ", "Ω"]), .symbol("÷"), .symbol("×"), .symbol("§", alternates: ["¶"]), .symbol("∆"),
+        ]
+        let row2: [Key] = [.symbol("^", alternates: ["↑", "↓", "←", "→"]), .symbol("°", alternates: ["′", "″"]),
+                           .symbol("=", alternates: ["≠", "≈", "∞"]), .symbol("{", alternates: ["("]), .symbol("}", alternates: [")"]), .symbol("\\")]
+        return symbolLayer(.extraSymbols, options: options, rows: [row1, currencies + row2, [toSymbolsFromExtra] + row3 + [symbolBackspace]],
+                           beforeSpace: .symbol("<", alternates: ["≤", "‹", "«", "⟨"]), afterSpace: .symbol(">", alternates: ["≥", "›", "»", "⟩"]))
+    }
+
+    /// The period of the symbol layers; the one below the letters has the punctuation on a hold.
+    static let symbolPeriod = Key.symbol(".", id: "sym.", alternates: ["…"])
+
+    private static func symbolLayer(_ layer: KeyboardLayer, options: LayoutOptions, rows: [[Key]],
+                                    beforeSpace: Key, afterSpace: Key) -> KeyboardLayout {
+        var bottom = [toLetters]
+        if options.needsGlobeKey { bottom.append(globe) }
+        bottom += [beforeSpace, toDigits, space(options: options), afterSpace, newline]
+        return KeyboardLayout(layer: layer, rows: [KeyRow(rows[0]), KeyRow(rows[1]), KeyRow(rows[2], stretchesFlankKeys: true), KeyRow(bottom)],
+                              columns: 10)
+    }
+
+    /// Three columns of digits between the operators and space / backspace. The widths of each row
+    /// add up to six columns; the space bar takes what the others leave.
+    static func digitBlock(options: LayoutOptions) -> KeyboardLayout {
+        func row(_ first: String, _ digits: [String], _ last: Key) -> KeyRow {
+            var keys = [Key.symbol(first, width: 0.8)]
+            for digit in digits { keys.append(Key.symbol(digit, width: 4.4 / 3)) }
+            keys.append(last)
+            return KeyRow(keys)
+        }
+        var narrowSpace = space(options: options)
+        narrowSpace.label = "␣"
+        var bottom = [toLetters.resized(0.8), Key.symbol(",", id: "comma", width: 0.55),
+                      Key(id: "symbols", action: .switchLayer(.symbols), label: "!?#", width: 0.8, isFunction: true)]
+        if options.needsGlobeKey { bottom.append(globe.resized(0.6)) }
+        bottom.append(Key.symbol("0", width: options.needsGlobeKey ? 0.8 : 1.4))
+        bottom.append(Key.symbol("=", width: 0.6))
+        bottom.append(symbolPeriod.resized(0.55))
+        bottom.append(newline.resized(1.3))
+        return KeyboardLayout(layer: .digits, rows: [
+            row("+", ["1", "2", "3"], .symbol("%", width: 0.8)),
+            row("-", ["4", "5", "6"], narrowSpace),
+            row("*", ["7", "8", "9"], backspace.resized(0.8)),
+            KeyRow(bottom),
+        ], columns: 6)
+    }
 
     /// The space bar. Shows the language's name while several languages are enabled, so people
     /// see what they are typing in – like the system keyboard does.
@@ -148,37 +230,29 @@ public enum GermanLayouts {
 
     // MARK: Letters
 
+    /// The symbols on a hold are Gboard's; ä/ö/ü/ß come first where a letter has them.
     public static let letterRows: [[Key]] = [
         [
-            .letter("q"), .letter("w"), .letter("e", alternates: ["è", "é", "ê", "ë", "ę", "ė", "ē", "€"]),
-            .letter("r"), .letter("t", alternates: ["ţ", "ť", "ŧ"]), .letter("z", alternates: ["ž", "ź", "ż"]),
-            .letter("u", alternates: ["ù", "ú", "û", "ū", "ů", "ű"]), .letter("i", alternates: ["ì", "í", "î", "ï", "ī", "ı"]),
-            .letter("o", alternates: ["ò", "ó", "ô", "õ", "ø", "œ", "ō"]), .letter("p"), .letter("ü", alternates: ["ù", "ú", "û", "ū"]),
+            .letter("q", hold: "1"), .letter("w", hold: "2"), .letter("e", hold: "3", alternates: ["é", "è", "ê", "ë", "ė"]),
+            .letter("r", hold: "4"), .letter("t", hold: "5"), .letter("z", hold: "6"),
+            .letter("u", hold: "7", at: 1, alternates: ["ü", "û", "ù", "ú", "ū"]), .letter("i", hold: "8"),
+            .letter("o", hold: "9", at: 1, alternates: ["ö", "ô", "ò", "ó", "õ", "œ", "ø", "ō"]), .letter("p", hold: "0"), .letter("ü"),
         ],
         [
-            .letter("a", alternates: ["à", "á", "â", "ã", "å", "æ", "ā", "ą"]), .letter("s", alternates: ["ß", "ś", "š", "ş", "$"]),
-            .letter("d", alternates: ["ď", "đ"]), .letter("f"), .letter("g", alternates: ["ğ", "ģ"]), .letter("h"),
-            .letter("j"), .letter("k", alternates: ["ķ"]), .letter("l", alternates: ["ł", "ľ", "ļ"]),
-            .letter("ö", alternates: ["ò", "ó", "ô", "ø", "œ"]), .letter("ä", alternates: ["à", "á", "â", "å", "æ"]),
+            .letter("a", hold: "@", at: 1, alternates: ["ä", "â", "à", "á", "æ", "ã", "å", "ā"]),
+            .letter("s", hold: "#", at: 1, alternates: ["ß", "ś", "š"]),
+            .letter("d", hold: "€"), .letter("f", hold: "_"), .letter("g", hold: "&"), .letter("h", hold: "-"),
+            .letter("j", hold: "+"), .letter("k", hold: "("), .letter("l", hold: ")"), .letter("ö", hold: "/"), .letter("ä", hold: "~"),
         ],
         [
-            .letter("y", alternates: ["ý", "ÿ"]), .letter("x"), .letter("c", alternates: ["ç", "ć", "č"]),
-            .letter("v"), .letter("b"), .letter("n", alternates: ["ñ", "ń", "ň"]), .letter("m"),
+            .letter("y", hold: "*"), .letter("x", hold: "\""), .letter("c", hold: "'"), .letter("v", hold: ":"), .letter("b", hold: ";"),
+            .letter("n", hold: "!", alternates: ["ñ", "ń"]), .letter("m", hold: "?"),
         ],
     ]
 
-    /// `letterRows` without the umlaut keys: ü/ö/ä move to the front of the hold bubble of u/o/a.
+    /// `letterRows` without the umlaut keys: ü/ö/ä are on a hold of u/o/a.
     public static let compactLetterRows: [[Key]] = letterRows.map { row in
-        row.compactMap { key in
-            guard let c = key.character else { return key }
-            switch c {
-            case "ü", "ö", "ä": return nil
-            case "u": return key.replacingAlternates(["ü"] + key.alternates)
-            case "o": return key.replacingAlternates(["ö"] + key.alternates)
-            case "a": return key.replacingAlternates(["ä"] + key.alternates)
-            default: return key
-            }
-        }
+        row.filter { !["ü", "ö", "ä"].contains($0.label) }
     }
 
     // Shared keys, kept here under their long-standing names.
@@ -226,37 +300,9 @@ public enum GermanLayouts {
 
     // MARK: Symbols
 
-    static let symbolRows1: [[Key]] = [
-        LayoutParts.digitRow,
-        [.symbol("-", alternates: ["–", "—", "•"]), .symbol("/", alternates: ["\\"]), .symbol(":"), .symbol(";"), .symbol("("), .symbol(")"),
-         .symbol("€", alternates: ["$", "£", "¥", "₩", "₽"]), .symbol("&", alternates: ["§"]), .symbol("@"), .symbol("\"", alternates: ["„", "“", "”", "«", "»"])],
-        LayoutParts.punctuationRow,
-    ]
+    public static func symbols(options: LayoutOptions = LayoutOptions()) -> KeyboardLayout { LayoutParts.symbols(options: german(options)) }
 
-    static let symbolRows2: [[Key]] = [
-        LayoutParts.extraRow1,
-        [.symbol("_"), .symbol("\\"), .symbol("|"), .symbol("~"), .symbol("<", alternates: ["≤"]), .symbol(">", alternates: ["≥"]), .symbol("$"), .symbol("£"), .symbol("¥"), .symbol("•", alternates: ["◦", "·"])],
-    ]
-
-    public static func symbols(options: LayoutOptions = LayoutOptions()) -> KeyboardLayout {
-        KeyboardLayout(
-            layer: .symbols,
-            rows: [KeyRow(symbolRows1[0]), KeyRow(symbolRows1[1]),
-                   KeyRow([toExtra] + symbolRows1[2] + [LayoutParts.symbolBackspace], stretchesFlankKeys: true),
-                   LayoutParts.bottomRow(options: german(options), layerSwitch: toLetters)],
-            columns: 10
-        )
-    }
-
-    public static func extraSymbols(options: LayoutOptions = LayoutOptions()) -> KeyboardLayout {
-        KeyboardLayout(
-            layer: .extraSymbols,
-            rows: [KeyRow(symbolRows2[0]), KeyRow(symbolRows2[1]),
-                   KeyRow([LayoutParts.toSymbolsFromExtra] + symbolRows1[2] + [LayoutParts.symbolBackspace], stretchesFlankKeys: true),
-                   LayoutParts.bottomRow(options: german(options), layerSwitch: toLetters)],
-            columns: 10
-        )
-    }
+    public static func extraSymbols(options: LayoutOptions = LayoutOptions()) -> KeyboardLayout { LayoutParts.extraSymbols(options: german(options)) }
 
     // MARK: Numeric pads
 
@@ -269,24 +315,16 @@ public enum GermanLayouts {
         case .letters: return letters(options: options)
         case .symbols: return symbols(options: options)
         case .extraSymbols: return extraSymbols(options: options)
+        case .digits: return LayoutParts.digitBlock(options: german(options))
         case .numberPad, .decimalPad, .phonePad: return numberPad(kind: layer, needsGlobeKey: options.needsGlobeKey)
         }
     }
 }
 
 extension Key {
-    func renamed(_ newID: String) -> Key {
-        Key(id: newID, action: action, label: label, alternates: alternates, width: width,
-            isLetter: isLetter, isFunction: isFunction, symbolName: symbolName, longPressAction: longPressAction)
-    }
-
     func resized(_ newWidth: CGFloat) -> Key {
-        Key(id: id, action: action, label: label, alternates: alternates, width: newWidth,
-            isLetter: isLetter, isFunction: isFunction, symbolName: symbolName, longPressAction: longPressAction)
-    }
-
-    func replacingAlternates(_ newAlternates: [String]) -> Key {
-        Key(id: id, action: action, label: label, alternates: newAlternates, width: width,
-            isLetter: isLetter, isFunction: isFunction, symbolName: symbolName, longPressAction: longPressAction)
+        var key = self
+        key.width = newWidth
+        return key
     }
 }

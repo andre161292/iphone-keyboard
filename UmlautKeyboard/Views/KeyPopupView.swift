@@ -118,12 +118,10 @@ final class KeyPopupView: UIView {
         let pad = Self.sidePadding
         lowerCount = min(max(lowerRowCount ?? alternates.count, 1), alternates.count)
         growsLeft = preferLeft
-        if hasTwoRows {
-            // A long row gets narrower cells rather than moving away from the key: the option
-            // selected first has to stay under the finger.
-            let reach = preferLeft ? keyFrame.maxX - container.minX : container.maxX - keyFrame.minX
-            optionWidth = min(optionWidth, max((reach - pad - 2) / CGFloat(columnCount), 24))
-        }
+        // A long row gets narrower cells rather than moving away from the key: the option
+        // selected first has to stay under the finger.
+        let reach = preferLeft ? keyFrame.maxX - container.minX : container.maxX - keyFrame.minX
+        optionWidth = min(optionWidth, max((reach - pad - 2) / CGFloat(columnCount), 24))
         let w = optionWidth * CGFloat(columnCount) + pad * 2
         var (y, h) = Self.bubbleSpan(for: keyFrame, in: container)
         let fontSize = min(24, h * 0.5)
@@ -229,7 +227,7 @@ final class KeyPopupView: UIView {
         let font = UIFont.systemFont(ofSize: fontSize, weight: .regular)
         for (l, text) in zip(labels, options) {
             if l.font != font { l.font = font }
-            if text != Self.settingsOption { l.text = text }
+            if text != Self.settingsOption { l.text = Key.displayed(text) }
         }
         updateHighlights()
     }

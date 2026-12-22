@@ -7,19 +7,20 @@ import CoreGraphics
 /// counted from the bottom row (see `HoneycombGeometry`).
 enum HoneycombArrangement {
     static func apply(to layout: KeyboardLayout, numberRow: Bool) -> KeyboardLayout {
-        // The numeric pads stay a grid.
+        // The digit block and the numeric pads stay a grid.
         guard KeyboardGeometry.splits(layout.layer) else { return layout }
         let addsDigits = numberRow && layout.layer == .letters
-        let digits = LayoutParts.digitRow
+        var digits = KeyRow(LayoutParts.digitRow, leadingInset: 0.5)
+        digits.heightFactor = LayoutParts.numberRowHeight
         var rows = layout.rows
         rows[0].trailingInset = 0
         rows[1].leadingInset = 0.5
         rows[1].trailingInset = 0
         var columns = max(CGFloat(rows[0].keys.count), CGFloat(rows[1].keys.count) + 0.5)
-        if addsDigits { columns = max(columns, CGFloat(digits.count) + 0.5) }
+        if addsDigits { columns = max(columns, CGFloat(digits.keys.count) + 0.5) }
         rows[2] = flankedRow(rows[2], columns: columns)
         rows[3] = bottomRow(rows[3], columns: columns)
-        if addsDigits { rows.insert(KeyRow(digits, leadingInset: 0.5), at: 0) }
+        if addsDigits { rows.insert(digits, at: 0) }
         return KeyboardLayout(layer: layout.layer, rows: rows, columns: columns, isHoneycomb: true)
     }
 

@@ -15,18 +15,18 @@ enum StaggeredArrangement {
     /// below the second key of the home row (y below s), and backspace takes the rest. Without it
     /// both are equally wide. Rows of ten letters come out the same either way.
     static func apply(to layout: KeyboardLayout, compactShift: Bool = false) -> KeyboardLayout {
-        // The numeric pads are a grid on every keyboard.
-        guard KeyboardGeometry.splits(layout.layer) else { return layout }
+        // Symbols and digits form a grid on ordinary keyboards too.
+        guard layout.layer == .letters else { return layout }
         var rows = layout.rows
         var columns = layout.columns
         // Rows of ten and nine letters are offset already; the two rows of eleven with ü/ö/ä
         // need half a key more width for it.
-        if layout.layer == .letters, rows[1].leadingInset == 0 {
+        if rows[1].leadingInset == 0 {
             rows[0].trailingInset = rowOffset
             rows[1].leadingInset = rowOffset
             columns += rowOffset
         }
-        let start: CGFloat? = compactShift && layout.layer == .letters ? rows[1].leadingInset + 1 : nil
+        let start: CGFloat? = compactShift ? rows[1].leadingInset + 1 : nil
         rows = rows.map { $0.stretchesFlankKeys ? spread($0, columns: columns, start: start) : $0 }
         return KeyboardLayout(layer: layout.layer, rows: rows, columns: columns)
     }

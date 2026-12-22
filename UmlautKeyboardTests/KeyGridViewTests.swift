@@ -137,12 +137,12 @@ final class KeyGridViewTests: XCTestCase {
     /// notched, cut-off bubble. It also has to agree with the bubble's hit regions, so the option
     /// under the finger is the one that gets committed.
     func testAlternatesRowLinesUpWithTheKey() {
-        let kf = grid.geometry!.keyFrames.first { $0.key.id == "w" }!
+        let kf = grid.geometry!.keyFrames.first { $0.key.id == "e" }!
         let optionWidth = max(kf.frame.width * 1.1, 38)
-        // "w" is on the left half, so the row grows rightwards from the key: ["2", "w"].
-        for (step, expected) in [(0 as CGFloat, "2"), (optionWidth, "w")] {
+        // "e" is on the left half, so the row grows rightwards from the key: ["3", "é", …].
+        for (step, expected) in [(0 as CGFloat, "3"), (optionWidth, "é")] {
             recorder.alternates = []
-            let t = press("w")
+            let t = press("e")
             spin(0.5)
             t.point = CGPoint(x: kf.center.x + step, y: kf.center.y)
             grid.touchesMoved([t], with: nil)
@@ -179,7 +179,7 @@ final class KeyGridViewTests: XCTestCase {
         release(t)
         spin(0.02)
         XCTAssertEqual(recorder.longPresses, [])
-        XCTAssertEqual(recorder.alternates, [","], "bubble committed the option under the finger")
+        XCTAssertEqual(recorder.alternates, [";"], "bubble committed the option under the finger")
     }
 
     /// The period key's bubble ends in a gear that opens the app's settings. The key sits on the
@@ -205,6 +205,20 @@ final class KeyGridViewTests: XCTestCase {
         spin(0.02)
         XCTAssertEqual(recorder.alternates, ["?"])
         XCTAssertEqual(recorder.settingsRequests, 1)
+    }
+
+    /// One symbol is enough for a bubble; without one (symbols switched off) the hold does nothing.
+    func testHoldingALetterTypesItsSymbol() {
+        for (enabled, alternates, taps) in [(true, ["-"], [String]()), (false, [], ["h"])] {
+            recorder.alternates = []; recorder.taps = []
+            recorder.longPressNumbersEnabled = enabled
+            let t = press("h")
+            spin(0.5)
+            release(t)
+            spin(0.02)
+            XCTAssertEqual(recorder.alternates, alternates)
+            XCTAssertEqual(recorder.taps, taps)
+        }
     }
 
     // MARK: Fast typing

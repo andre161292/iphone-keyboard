@@ -114,13 +114,13 @@ final class WalkthroughUITests: XCTestCase {
             .press(forDuration: 0.05, thenDragTo: key("m").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
         XCTAssertTrue(text.hasSuffix("M"), text)
 
-        // 7. Long-press a → alternates, slide to ä.
+        // 7. Long-press a → alternates, slide to â (ä, @, â …).
         let a = key("a").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         a.press(forDuration: 0.7, thenDragTo: a.withOffset(CGVector(dx: 80, dy: 0)))
         shot("17-after-longpress")
-        XCTAssertTrue(text.hasSuffix("Má"), text)
+        XCTAssertTrue(text.hasSuffix("Mâ"), text)
         typeKeys(" ")
-        XCTAssertTrue(text.hasSuffix("Má "), "deliberate accent must survive: \(text)")
+        XCTAssertTrue(text.hasSuffix("Mâ "), "deliberate accent must survive: \(text)")
 
         // 8. Symbols layer and back, emoji panel.
         tapKey("123")

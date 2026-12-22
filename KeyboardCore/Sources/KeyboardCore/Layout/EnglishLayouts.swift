@@ -10,19 +10,19 @@ public enum EnglishLayouts {
 
     public static let letterRows: [[Key]] = [
         [
-            .letter("q"), .letter("w", alternates: ["ŵ"]), .letter("e", alternates: ["è", "é", "ê", "ë", "ē", "ė", "ę"]),
-            .letter("r", alternates: ["ŕ", "ř"]), .letter("t", alternates: ["ţ", "ť", "ŧ"]), .letter("y", alternates: ["ÿ", "ý"]),
-            .letter("u", alternates: ["û", "ü", "ù", "ú", "ū"]), .letter("i", alternates: ["î", "ï", "í", "ī", "į", "ì"]),
-            .letter("o", alternates: ["ô", "ö", "ò", "ó", "œ", "ø", "ō", "õ"]), .letter("p"),
+            .letter("q", hold: "1"), .letter("w", hold: "2"), .letter("e", hold: "3", alternates: ["é", "è", "ê", "ë", "ē"]),
+            .letter("r", hold: "4"), .letter("t", hold: "5"), .letter("y", hold: "6"),
+            .letter("u", hold: "7", alternates: ["ú", "û", "ü", "ù", "ū"]), .letter("i", hold: "8", alternates: ["í", "î", "ï", "ī", "ì"]),
+            .letter("o", hold: "9", alternates: ["ó", "ô", "ö", "ò", "œ", "ø", "ō", "õ"]), .letter("p", hold: "0"),
         ],
         [
-            .letter("a", alternates: ["à", "á", "â", "ä", "æ", "ã", "å", "ā"]), .letter("s", alternates: ["ß", "ś", "š", "ş"]),
-            .letter("d", alternates: ["ď", "đ"]), .letter("f"), .letter("g", alternates: ["ğ", "ģ"]), .letter("h"),
-            .letter("j"), .letter("k", alternates: ["ķ"]), .letter("l", alternates: ["ł", "ľ", "ļ"]),
+            .letter("a", hold: "@", alternates: ["à", "á", "â", "ä", "æ", "ã", "å", "ā"]), .letter("s", hold: "#", alternates: ["ß"]),
+            .letter("d", hold: "$"), .letter("f", hold: "_"), .letter("g", hold: "&"), .letter("h", hold: "-"),
+            .letter("j", hold: "+"), .letter("k", hold: "("), .letter("l", hold: ")"),
         ],
         [
-            .letter("z", alternates: ["ž", "ź", "ż"]), .letter("x"), .letter("c", alternates: ["ç", "ć", "č"]),
-            .letter("v"), .letter("b"), .letter("n", alternates: ["ñ", "ń", "ň"]), .letter("m"),
+            .letter("z", hold: "*"), .letter("x", hold: "\""), .letter("c", hold: "'", alternates: ["ç"]), .letter("v", hold: ":"),
+            .letter("b", hold: ";"), .letter("n", hold: "!", alternates: ["ñ"]), .letter("m", hold: "?"),
         ],
     ]
 
@@ -54,44 +54,16 @@ public enum EnglishLayouts {
 
     // MARK: Symbols
 
-    /// Same as the German symbol layer except for the currency key ("$" first, "€" on hold) and
-    /// the quote alternates.
-    static let symbolRow2: [Key] = [
-        .symbol("-", alternates: ["–", "—", "•"]), .symbol("/", alternates: ["\\"]), .symbol(":"), .symbol(";"), .symbol("("), .symbol(")"),
-        .symbol("$", alternates: ["€", "£", "¥", "₩", "₽"]), .symbol("&", alternates: ["§"]), .symbol("@"),
-        .symbol("\"", alternates: ["“", "”", "„", "«", "»"]),
-    ]
+    public static func symbols(options: LayoutOptions = LayoutOptions()) -> KeyboardLayout { LayoutParts.symbols(options: english(options)) }
 
-    static let extraRow2: [Key] = [
-        .symbol("_"), .symbol("\\"), .symbol("|"), .symbol("~"), .symbol("<", alternates: ["≤"]), .symbol(">", alternates: ["≥"]),
-        .symbol("€"), .symbol("£"), .symbol("¥"), .symbol("•", alternates: ["◦", "·"]),
-    ]
-
-    public static func symbols(options: LayoutOptions = LayoutOptions()) -> KeyboardLayout {
-        KeyboardLayout(
-            layer: .symbols,
-            rows: [KeyRow(LayoutParts.digitRow), KeyRow(symbolRow2),
-                   KeyRow([LayoutParts.toExtra] + LayoutParts.punctuationRow + [LayoutParts.symbolBackspace], stretchesFlankKeys: true),
-                   LayoutParts.bottomRow(options: english(options), layerSwitch: LayoutParts.toLetters)],
-            columns: 10
-        )
-    }
-
-    public static func extraSymbols(options: LayoutOptions = LayoutOptions()) -> KeyboardLayout {
-        KeyboardLayout(
-            layer: .extraSymbols,
-            rows: [KeyRow(LayoutParts.extraRow1), KeyRow(extraRow2),
-                   KeyRow([LayoutParts.toSymbolsFromExtra] + LayoutParts.punctuationRow + [LayoutParts.symbolBackspace], stretchesFlankKeys: true),
-                   LayoutParts.bottomRow(options: english(options), layerSwitch: LayoutParts.toLetters)],
-            columns: 10
-        )
-    }
+    public static func extraSymbols(options: LayoutOptions = LayoutOptions()) -> KeyboardLayout { LayoutParts.extraSymbols(options: english(options)) }
 
     public static func layout(for layer: KeyboardLayer, options: LayoutOptions = LayoutOptions()) -> KeyboardLayout {
         switch layer {
         case .letters: return letters(options: options)
         case .symbols: return symbols(options: options)
         case .extraSymbols: return extraSymbols(options: options)
+        case .digits: return LayoutParts.digitBlock(options: english(options))
         case .numberPad, .decimalPad, .phonePad:
             return LayoutParts.numberPad(kind: layer, needsGlobeKey: options.needsGlobeKey, decimalSeparator: ".")
         }

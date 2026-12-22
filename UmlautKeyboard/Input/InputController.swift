@@ -526,7 +526,8 @@ final class InputController {
             afterEdit(lastWasSpace: false)
             notifySentenceIfCompleted()
         case .switchLayer(let layer):
-            if layer == .letters {
+            if layer == .letters || layer == .digits {
+                // The digit block stays open: a space there separates numbers.
                 returnsToLetters = false
             } else if state.layer == .letters {
                 returnsToLetters = true
@@ -756,9 +757,9 @@ final class InputController {
     }
 
     func insertAlternate(_ text: String, for key: Key) {
-        if key.id == GermanLayouts.period.id {
-            // Its bubble is the quick way to punctuation: same spacing, quotes and correction of
-            // the word before as with the keys on the symbol layer.
+        if key.id == GermanLayouts.period.id || text.first?.isLetter == false {
+            // Symbols on a hold are the quick way to punctuation: same spacing, quotes and
+            // correction of the word before as with the keys on the symbol layer.
             insertCharacter(text, fromKey: key)
             return
         }

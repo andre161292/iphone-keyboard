@@ -91,7 +91,7 @@ struct SettingsView: View {
                 Toggle("Wortvorschläge", isOn: $settings.predictions)
                 Toggle("Automatische Großschreibung", isOn: $settings.autoCapitalize)
                 Toggle("Punkt durch doppeltes Leerzeichen", isOn: $settings.doubleSpacePeriod)
-                Toggle("Zahlen durch langes Drücken", isOn: $settings.longPressNumbers)
+                Toggle("Sonderzeichen durch langes Drücken", isOn: $settings.longPressNumbers)
                 Toggle("Dynamische Tastenflächen", isOn: $settings.smartHitTargets)
                 Toggle("Neue Wörter lernen", isOn: $settings.learnWords)
             }

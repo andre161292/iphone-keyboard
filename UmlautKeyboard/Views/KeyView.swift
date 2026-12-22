@@ -145,9 +145,9 @@ final class KeyView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // A capital is as tall as the corner digit is low: it sits a little lower so the two
+        // A capital, a digit or a symbol is as tall as the corner symbol is low: it sits a little lower so the two
         // never touch (lowercase letters leave the corner free on their own).
-        let capitalDrop: CGFloat = hint != nil && shiftState.isActive && key.isLetter ? 2 : 0
+        let capitalDrop: CGFloat = hint != nil && (shiftState.isActive || !key.isLetter) ? 2 : 0
         label.frame = bounds.offsetBy(dx: 0, dy: capitalDrop)
         iconView.frame = bounds
         hintLabel.frame = CGRect(x: 0, y: 1, width: bounds.width - 3.5, height: 11)
@@ -172,7 +172,7 @@ final class KeyView: UIView {
         case .shift: return "Umschalt"
         case .space: return "Leerzeichen"
         case .newline: return "Return"
-        case .switchLayer(let l): return l == .letters ? "Buchstaben" : (l == .symbols ? "Zahlen" : "Sonderzeichen")
+        case .switchLayer(let l): return l == .letters ? "Buchstaben" : (l == .symbols ? "Zahlen und Zeichen" : (l == .digits ? "Ziffernblock" : "Sonderzeichen"))
         case .globe: return "Nächste Tastatur"
         case .emoji: return "Emoji"
         case .dismiss: return "Tastatur ausblenden"

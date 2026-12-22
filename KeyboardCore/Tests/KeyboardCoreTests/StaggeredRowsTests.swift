@@ -62,16 +62,16 @@ final class StaggeredRowsTests: XCTestCase {
     }
 
     func testShiftAndBackspaceKeepAGapToTheKeysInTheMiddle() throws {
-        for (layer, first, second, penultimate) in [(KeyboardLayer.letters, "shift", "y", "m"), (.symbols, "#+=", "sym.", "sym'"),
-                                                    (.extraSymbols, "123b", "sym.", "sym'")] {
-            let g = geometry(layer, options())
-            let left = try frame(first, in: g), right = try frame("backspace", in: g)
-            let next = try frame(second, in: g), previous = try frame(penultimate, in: g)
-            XCTAssertEqual(left.minX, 3, accuracy: 0.5, "\(layer)")
-            XCTAssertEqual(right.maxX, size.width - 3, accuracy: 0.5, "\(layer)")
-            XCTAssertEqual(left.width, right.width, accuracy: 0.5, "\(layer)")
-            XCTAssertGreaterThan(next.minX - left.maxX, g.horizontalGap + 2, "\(layer)")
-            XCTAssertGreaterThan(right.minX - previous.maxX, g.horizontalGap + 2, "\(layer)")
+        let g = geometry(.letters, options())
+        let left = try frame("shift", in: g), right = try frame("backspace", in: g)
+        let next = try frame("y", in: g), previous = try frame("m", in: g)
+        XCTAssertEqual(left.minX, 3, accuracy: 0.5)
+        XCTAssertEqual(right.maxX, size.width - 3, accuracy: 0.5)
+        XCTAssertEqual(left.width, right.width, accuracy: 0.5)
+        XCTAssertGreaterThan(next.minX - left.maxX, g.horizontalGap + 2)
+        XCTAssertGreaterThan(right.minX - previous.maxX, g.horizontalGap + 2)
+        for layer in [KeyboardLayer.symbols, .extraSymbols, .digits] {
+            XCTAssertEqual(KeyboardLayouts.layout(for: layer, options: options()), KeyboardLayouts.layout(for: layer, options: options(staggered: false)))
         }
     }
 

@@ -41,8 +41,8 @@ final class LanguageTests: XCTestCase {
         XCTAssertEqual(GermanLayouts.letters().rows[3].keys.first { $0.action == .space }?.label, "Leerzeichen")
 
         // The symbol layers differ only in the currency key.
-        XCTAssertEqual(EnglishLayouts.symbols().rows[1].keys[6].label, "$")
-        XCTAssertEqual(GermanLayouts.symbols().rows[1].keys[6].label, "€")
+        XCTAssertEqual(EnglishLayouts.symbols().rows[1].keys[2].label, "$")
+        XCTAssertEqual(GermanLayouts.symbols().rows[1].keys[2].label, "€")
         XCTAssertEqual(EnglishLayouts.layout(for: .decimalPad).rows[3].keys[0].label, ".")
         XCTAssertEqual(GermanLayouts.layout(for: .decimalPad).rows[3].keys[0].label, ",")
     }
