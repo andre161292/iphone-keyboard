@@ -120,7 +120,7 @@ struct PlaygroundView: View {
         h.combine(settings.swipeTrail); h.combine(settings.keyPreview); h.combine(settings.longPressNumbers); h.combine(settings.longPressDelay)
         h.combine(settings.commaKey); h.combine(settings.emojiOnCommaKey)
         h.combine(settings.germanUmlautKeys); h.combine(settings.keyArrangement)
-        h.combine(settings.numberRow); h.combine(settings.emojiKey); h.combine(settings.compactShift)
+        h.combine(settings.numberRow); h.combine(settings.emojiKey); h.combine(settings.compactShift); h.combine(settings.symbols)
         h.combine(settings.enabledLanguages); h.combine(settings.currentLanguage)
         return h.finalize()
     }

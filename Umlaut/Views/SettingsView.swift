@@ -92,6 +92,8 @@ struct SettingsView: View {
                 Toggle("Automatische Großschreibung", isOn: $settings.autoCapitalize)
                 Toggle("Punkt durch doppeltes Leerzeichen", isOn: $settings.doubleSpacePeriod)
                 Toggle("Sonderzeichen durch langes Drücken", isOn: $settings.longPressNumbers)
+                NavigationLink("Sonderzeichen anordnen") { SymbolArrangementView(language: settings.currentLanguage) }
+                    .accessibilityIdentifier("symbol-arrangement")
                 longPressDelayRow
                 Toggle(isOn: $settings.returnToLetters) {
                     VStack(alignment: .leading, spacing: 2) {

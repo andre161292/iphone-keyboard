@@ -178,16 +178,15 @@ final class KeyGridView: UIView {
     private var lastShiftTap: CFTimeInterval = 0
     private(set) var isTrackpadMode = false
 
-    /// The small symbol on a cap: what a hold types first. For letters with ä/ö/ü/ß in front it is
-    /// the symbol behind that, which nothing else on the cap would tell.
+    /// The small symbol on a cap, see `Key.holdHint`.
     private func hint(for key: Key, on layer: KeyboardLayer) -> String? {
-        if key.isLetter { return delegate?.longPressNumbersEnabled ?? true ? key.holdSymbol : nil }
         switch layer {
         case .letters, .symbols, .extraSymbols, .digits: break
         case .numberPad, .decimalPad, .phonePad: return nil
         }
-        guard key.character != nil, key.character != ",", let first = key.alternates.first, first.count == 1 else { return nil }
-        return Key.displayed(first)
+        if key.isLetter { guard delegate?.longPressNumbersEnabled ?? true else { return nil } }
+        guard key.character != nil, key.id != "comma", let hint = key.holdHint, hint.count == 1 else { return nil }
+        return Key.displayed(hint)
     }
 
     init(theme: KeyboardTheme, feedback: Feedback) {

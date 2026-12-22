@@ -132,6 +132,8 @@ public final class KeyboardSettings: @unchecked Sendable {
     }
 
     private let defaults: UserDefaults
+    private let symbolsLock = NSLock()
+    private var decodedSymbols: [KeyboardLanguage: (data: Data, value: SymbolConfiguration)] = [:]
 
     public init(defaults: UserDefaults) {
         self.defaults = defaults
@@ -178,6 +180,7 @@ public final class KeyboardSettings: @unchecked Sendable {
         static let numberRow = "numberRow"
         static let emojiKey = "emojiKey"
         static let compactShift = "compactShift"
+        static let symbols = "symbols."
         static let splitKeyboard = "splitKeyboard"
         static let aiEnabled = "aiEnabled"
         static let aiDefaultModel = "aiDefaultModel"
@@ -242,6 +245,21 @@ public final class KeyboardSettings: @unchecked Sendable {
     public var emojiKey: Bool { get { defaults.bool(forKey: Keys.emojiKey) } set { defaults.set(newValue, forKey: Keys.emojiKey) } }
     /// Staggered rows only: a narrower shift key, so that y sits right below s.
     public var compactShift: Bool { get { defaults.bool(forKey: Keys.compactShift) } set { defaults.set(newValue, forKey: Keys.compactShift) } }
+    /// The user's own places for symbols on the keyboard of `language`. Read after every keystroke,
+    /// so it is only decoded again when what is stored has changed.
+    public func symbols(for language: KeyboardLanguage) -> SymbolConfiguration {
+        guard let data = defaults.data(forKey: Keys.symbols + language.rawValue) else { return SymbolConfiguration() }
+        symbolsLock.lock(); defer { symbolsLock.unlock() }
+        if let cached = decodedSymbols[language], cached.data == data { return cached.value }
+        let value = (try? JSONDecoder().decode(SymbolConfiguration.self, from: data)) ?? SymbolConfiguration()
+        decodedSymbols[language] = (data, value)
+        return value
+    }
+
+    public func setSymbols(_ symbols: SymbolConfiguration, for language: KeyboardLanguage) {
+        let key = Keys.symbols + language.rawValue
+        if symbols.isEmpty { defaults.removeObject(forKey: key) } else if let data = try? JSONEncoder().encode(symbols) { defaults.set(data, forKey: key) }
+    }
     /// Splits the keys into two halves on a wide foldable display (iPhone Duo held sideways),
     /// one under each thumb and none on the fold.
     public var splitKeyboard: Bool { get { defaults.bool(forKey: Keys.splitKeyboard) } set { defaults.set(newValue, forKey: Keys.splitKeyboard) } }

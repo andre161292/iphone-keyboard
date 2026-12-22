@@ -176,7 +176,7 @@ struct KeyboardPreview: View {
 }
 
 /// A key cap: the honeycomb outline, or a rounded rectangle where there is none.
-private struct CapShape: Shape {
+struct CapShape: Shape {
     var outline: Path?
     var cornerRadius: CGFloat
 

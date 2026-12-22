@@ -6,6 +6,7 @@ public enum KeyboardLayouts {
     public static func layout(for layer: KeyboardLayer, options: LayoutOptions = LayoutOptions()) -> KeyboardLayout {
         var result = familyLayout(for: layer, options: options)
         if options.numberRow, layer == .letters { result = replacingDigitHolds(in: result) }
+        result = options.symbols.applied(to: result, numberRow: options.numberRow)
         switch options.arrangement {
         case .grid: break
         case .staggered: result = StaggeredArrangement.apply(to: result, compactShift: options.compactShift)

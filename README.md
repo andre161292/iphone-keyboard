@@ -176,7 +176,8 @@ with `KeyboardSettings.germanUmlautKeys` off – „Umlaut-Tasten“ in the app 
 `KeyboardSettings.keyArrangement` („Tastenanordnung“) `StaggeredArrangement` offsets the home row by half a
 key and sets shift and backspace apart (`compactShift` narrows shift so that y sits right below s), and `HoneycombArrangement` / `HoneycombGeometry` turn the keys into
 interlocking hexagons, wide keys following the same zigzag, where the nearest cap takes a touch; `numberRow` adds a lower
-row 1 … 0 above the letters; `Key.holdSymbol` is the symbol on a hold),
+row 1 … 0 above the letters; `Key.holdSymbol` is the symbol on a hold;
+`SymbolConfiguration` holds the user's own places for symbols, edited in the app through `SymbolEditor`),
 `EnglishLayouts` the QWERTY layers (10/9/7 letters, umlauts on long-press, `$` on the symbol layer);
 `LayoutParts` holds what they share: function keys, both symbol layers and the digit block (arranged like
 Gboard's), number pads, bottom row. `KeyboardGeometry` places keys for any size; `KeyMap` exposes letter centres to the engines. The

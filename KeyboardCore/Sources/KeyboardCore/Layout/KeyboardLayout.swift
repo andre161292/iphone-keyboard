@@ -48,6 +48,8 @@ public struct Key: Hashable, Identifiable, Sendable {
     public internal(set) var holdSymbol: String?
     /// Where `holdSymbol` goes among the alternates: behind ä/ö/ü/ß on German keys, else first.
     public internal(set) var holdSymbolIndex = 0
+    /// Letters: the user's own list for a hold, instead of `alternates` and `holdSymbol`.
+    var customHold: [String]?
 
     public init(id: String? = nil,
                 action: KeyAction,
@@ -88,20 +90,26 @@ public struct Key: Hashable, Identifiable, Sendable {
     public func holdOptions(shifted: Bool = false, symbols: Bool = true) -> [String] {
         // "ß".uppercased() is "SS".
         func cased(_ s: String) -> String { shifted && isLetter ? (s == "ß" ? "ẞ" : s.uppercased()) : s }
-        var options = alternates.map(cased)
-        if isLetter {
-            if symbols, let holdSymbol {
-                options.insert(holdSymbol, at: min(holdSymbolIndex, options.count))
-            } else if !options.isEmpty {
-                options.insert(cased(label), at: 0)
-            }
-        }
+        guard isLetter, !symbols else { return hold.map(cased) }
+        let accents = hold.filter { $0.first?.isLetter == true }
+        return accents.isEmpty ? [] : ([label] + accents).map(cased)
+    }
+
+    /// Everything on a hold, the option selected first in front.
+    public var hold: [String] {
+        if let customHold { return customHold }
+        var options = alternates
+        if let holdSymbol { options.insert(holdSymbol, at: min(holdSymbolIndex, options.count)) }
         return options
     }
 
+    /// The small symbol on the cap: the first on a hold, for letters the first that is not a
+    /// letter itself – what stands behind ä/ö/ü/ß nothing else on the cap would tell.
+    public var holdHint: String? { (isLetter ? hold.first { $0.first?.isLetter == false } : nil) ?? hold.first }
+
     /// `text` as it should look on a cap: some symbols would otherwise be drawn as emoji.
     public static func displayed(_ text: String) -> String {
-        text.count == 1 && "♥♠♦♣★♪↑↓←→".contains(text) ? text + "\u{FE0E}" : text
+        text.count == 1 && "♥♠♦♣★☆♪↑↓←→↔".contains(text) ? text + "\u{FE0E}" : text
     }
 
     /// `id` distinguishes keys that type the same character twice in one layout (the punctuation
@@ -202,13 +210,16 @@ public struct LayoutOptions: Hashable, Sendable {
     public var emojiKeyAfterComma: Bool
     /// Staggered rows only: a narrower shift key, so that y sits right below s.
     public var compactShift: Bool
+    /// The user's own places for symbols.
+    public var symbols: SymbolConfiguration
 
     public init(needsGlobeKey: Bool = true, showsEmojiKey: Bool = true, isEmailOrURL: Bool = false,
                 showsCommaKey: Bool = true, emojiOnCommaKey: Bool = true,
                 language: KeyboardLanguage = .default, showsLanguageName: Bool = false,
                 germanUmlautKeys: Bool = true, arrangement: KeyArrangement = .grid,
                 numberRow: Bool = false, emojiKeyAfterComma: Bool = false,
-                compactShift: Bool = false) {
+                compactShift: Bool = false,
+                symbols: SymbolConfiguration = SymbolConfiguration()) {
         self.needsGlobeKey = needsGlobeKey
         self.showsEmojiKey = showsEmojiKey
         self.isEmailOrURL = isEmailOrURL
@@ -221,5 +232,6 @@ public struct LayoutOptions: Hashable, Sendable {
         self.numberRow = numberRow
         self.emojiKeyAfterComma = emojiKeyAfterComma
         self.compactShift = compactShift
+        self.symbols = symbols
     }
 }

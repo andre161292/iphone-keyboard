@@ -63,6 +63,14 @@ final class SettingsStore: ObservableObject {
     /// Staggered rows: a narrower shift key, y right below s.
     @Published var compactShift = false { didSet { write { settings.compactShift = compactShift } } }
 
+    /// The user's own places for symbols, per language.
+    @Published private(set) var symbols: [KeyboardLanguage: SymbolConfiguration] = [:]
+
+    func setSymbols(_ configuration: SymbolConfiguration, for language: KeyboardLanguage) {
+        symbols[language] = configuration
+        settings.setSymbols(configuration, for: language)
+    }
+
     func isEnabled(_ language: KeyboardLanguage) -> Bool { enabledLanguages.contains(language) }
 
     /// Switches a language on or off; the last enabled language cannot be switched off.
@@ -195,6 +203,7 @@ final class SettingsStore: ObservableObject {
         numberRow = settings.numberRow
         emojiKey = settings.emojiKey
         compactShift = settings.compactShift
+        symbols = Dictionary(uniqueKeysWithValues: KeyboardLanguage.allCases.map { ($0, settings.symbols(for: $0)) })
         clipboardHistory = settings.clipboardHistory
         clipboardRetention = settings.clipboardRetention
         aiEnabled = settings.aiEnabled
