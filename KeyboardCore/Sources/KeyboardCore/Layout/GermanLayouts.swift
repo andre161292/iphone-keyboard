@@ -139,30 +139,32 @@ enum LayoutParts {
                               columns: 10)
     }
 
-    /// Three columns of digits between the operators and space / backspace. The widths of each row
-    /// add up to six columns; the space bar takes what the others leave.
+    /// Three columns of digits between a narrow column on either side. The bottom row keeps to the
+    /// same columns: the small keys share the ones left and right of the 0.
     static func digitBlock(options: LayoutOptions) -> KeyboardLayout {
+        let side: CGFloat = 0.8, digit: CGFloat = 4.4 / 3
         func row(_ first: String, _ digits: [String], _ last: Key) -> KeyRow {
-            var keys = [Key.symbol(first, width: 0.8)]
-            for digit in digits { keys.append(Key.symbol(digit, width: 4.4 / 3)) }
-            keys.append(last)
+            var keys = [Key.symbol(first, width: side)]
+            for label in digits { keys.append(Key.symbol(label, width: digit)) }
+            keys.append(last.resized(side))
             return KeyRow(keys)
         }
         var narrowSpace = space(options: options)
         narrowSpace.label = "␣"
-        var bottom = [toLetters.resized(0.8), Key.symbol(",", id: "comma", width: 0.55),
-                      Key(id: "symbols", action: .switchLayer(.symbols), label: "!?#", width: 0.8, isFunction: true)]
-        if options.needsGlobeKey { bottom.append(globe.resized(0.6)) }
-        bottom.append(Key.symbol("0", width: options.needsGlobeKey ? 0.8 : 1.4))
-        bottom.append(Key.symbol("=", width: 0.6))
-        bottom.append(symbolPeriod.resized(0.55))
-        bottom.append(newline.resized(1.3))
+        var left = [Key.symbol(",", id: "comma"), Key(id: "symbols", action: .switchLayer(.symbols), label: "!?#", isFunction: true)]
+        if options.needsGlobeKey { left.append(globe) }
+        let right = [Key.symbol("="), symbolPeriod]
+        var bottom = [toLetters.resized(side)]
+        for key in left { bottom.append(key.resized(digit / CGFloat(left.count))) }
+        bottom.append(Key.symbol("0", width: digit))
+        for key in right { bottom.append(key.resized(digit / CGFloat(right.count))) }
+        bottom.append(newline.resized(side))
         return KeyboardLayout(layer: .digits, rows: [
-            row("+", ["1", "2", "3"], .symbol("%", width: 0.8)),
+            row("+", ["1", "2", "3"], .symbol("%")),
             row("-", ["4", "5", "6"], narrowSpace),
-            row("*", ["7", "8", "9"], backspace.resized(0.8)),
+            row("*", ["7", "8", "9"], backspace),
             KeyRow(bottom),
-        ], columns: 6)
+        ], columns: side * 2 + digit * 3)
     }
 
     /// The space bar. Shows the language's name while several languages are enabled, so people

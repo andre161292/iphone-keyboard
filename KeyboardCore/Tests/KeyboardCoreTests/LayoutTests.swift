@@ -199,6 +199,35 @@ final class LayoutTests: XCTestCase {
         }
     }
 
+    /// Every row of the digit block keeps to the same columns, the one with the space bar too.
+    func testDigitBlockIsAGrid() {
+        for globe in [true, false] {
+            for width in [CGFloat(375), 402, 874] {
+                let g = KeyboardGeometry(layout: GermanLayouts.layout(for: .digits, options: LayoutOptions(needsGlobeKey: globe)), size: CGSize(width: width, height: 216))
+                func frame(_ id: String) -> CGRect { g.keyFrames.first { $0.key.id == id }!.frame }
+                for column in [["+", "-", "*", "ABC"], ["1", "4", "7"], ["2", "5", "8", "0"], ["3", "6", "9"], ["%", "space", "backspace", "return"]] {
+                    for id in column {
+                        XCTAssertEqual(frame(id).minX, frame(column[0]).minX, accuracy: 0.1, "\(id) \(width)")
+                        XCTAssertEqual(frame(id).width, frame(column[0]).width, accuracy: 0.1, "\(id) \(width)")
+                    }
+                }
+                XCTAssertEqual(frame("comma").minX, frame("7").minX, accuracy: 0.1)
+                XCTAssertEqual(frame("sym.").maxX, frame("9").maxX, accuracy: 0.1)
+            }
+        }
+    }
+
+    func testHoldDelaySettingStaysInRange() {
+        let settings = KeyboardSettings(defaults: UserDefaults(suiteName: "hold-delay-\(UUID())")!)
+        XCTAssertEqual(settings.longPressDelay, 0.42)
+        settings.longPressDelay = 0.6
+        XCTAssertEqual(settings.longPressDelay, 0.6)
+        settings.longPressDelay = 0
+        XCTAssertEqual(settings.longPressDelay, 0.2)
+        settings.longPressDelay = 5
+        XCTAssertEqual(settings.longPressDelay, 0.9)
+    }
+
     func testSymbolsOnAHold() {
         func hold(_ c: String, _ options: LayoutOptions, shifted: Bool = false, symbols: Bool = true) -> String {
             KeyboardLayouts.letters(options: options).letterKeys.first { $0.label == c }!.holdOptions(shifted: shifted, symbols: symbols).joined()

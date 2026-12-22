@@ -263,85 +263,6 @@ final class InputControllerTests: XCTestCase {
         XCTAssertEqual(proxy.text, "Hallo ")
     }
 
-    // MARK: Justin-Modus
-
-    func testJustinModeReplacesEveryTypedWord() {
-        settings.justinMode = true
-        type("hallo welt.")
-        XCTAssertEqual(proxy.text, "Justin Justin.")
-        type(" essen ")
-        XCTAssertEqual(proxy.text, "Justin Justin. Justin ")   // real words are replaced as well
-    }
-
-    func testJustinModeIgnoresAutocorrectToggle() {
-        settings.justinMode = true
-        settings.autocorrect = false
-        type("hallo ")
-        XCTAssertEqual(proxy.text, "Justin ")
-    }
-
-    func testJustinModeOffersNothingButJustin() {
-        settings.justinMode = true
-        type("hal")
-        XCTAssertEqual(input.state.suggestions, [Suggestion(text: "Justin", kind: .primary)])
-        input.accept(input.state.suggestions[0])
-        XCTAssertEqual(proxy.text, "Justin ")
-        XCTAssertEqual(input.state.suggestions, [Suggestion(text: "Justin", kind: .prediction)])
-        input.accept(input.state.suggestions[0])
-        XCTAssertEqual(proxy.text, "Justin Justin ")
-        XCTAssertFalse(engine.user.isLearned("Justin"))
-    }
-
-    func testJustinModeBackspaceDoesNotRestoreTypedWord() {
-        settings.justinMode = true
-        type("hallo ")
-        XCTAssertEqual(proxy.text, "Justin ")
-        input.handle(key: GermanLayouts.backspace)
-        XCTAssertEqual(proxy.text, "Justin")
-        XCTAssertFalse(engine.user.isBlocked("Hallo"))
-    }
-
-    func testJustinModeAppliesToSwipeWithoutAlternates() {
-        settings.justinMode = true
-        swipe("danke")
-        XCTAssertEqual(proxy.text, "Justin ")
-        XCTAssertEqual(input.state.suggestions, [Suggestion(text: "Justin", kind: .prediction)])
-        input.accept(input.state.suggestions[0])
-        XCTAssertEqual(proxy.text, "Justin ")
-    }
-
-    func testJustinModeFollowsCapsLock() {
-        settings.justinMode = true
-        input.lockShift()
-        type("hallo ")
-        XCTAssertEqual(proxy.text, "JUSTIN ")
-    }
-
-    func testJustinModeAppliesInEveryField() {
-        settings.justinMode = true
-        var traits = FieldTraits()
-        traits.autocorrectionDisabled = true
-        input.traits = traits
-        input.refresh()
-        type("hallo ")
-        XCTAssertEqual(proxy.text, "Justin ")
-
-        var email = FieldTraits()
-        email.keyboardType = .emailAddress
-        email.autocapitalization = .none
-        input.traits = email
-        input.refresh()
-        type("welt ")
-        XCTAssertEqual(proxy.text, "Justin Justin ")
-    }
-
-    func testJustinModeWorksBeforeTheLexiconIsLoaded() {
-        settings.justinMode = true
-        input.engine = nil
-        type("hallo ")
-        XCTAssertEqual(proxy.text, "Justin ")
-    }
-
     // MARK: Dynamic hit targets
 
     func testLetterPriorFollowsTheComposingWord() {
@@ -376,6 +297,20 @@ final class InputControllerTests: XCTestCase {
         XCTAssertEqual(input.state.layer, .letters, "the word goes on in letters")
         type("s")
         XCTAssertTrue(proxy.text.hasSuffix("geht's"), proxy.text)
+    }
+
+    /// Switched off, the symbols stay until "ABC" is tapped.
+    func testSymbolLayerStaysWhenReturningIsOff() {
+        settings.returnToLetters = false
+        func symbol(_ c: String) -> Key { GermanLayouts.symbols().allKeys.first { $0.action == .character(c) }! }
+        input.handle(key: GermanLayouts.toSymbols)
+        input.handle(key: symbol("1"))
+        input.handle(key: GermanLayouts.space)
+        input.handle(key: symbol("'"))
+        XCTAssertEqual(input.state.layer, .symbols)
+        XCTAssertEqual(proxy.text, "1 '")
+        input.handle(key: GermanLayouts.toLetters)
+        XCTAssertEqual(input.state.layer, .letters)
     }
 
     /// Shift held with one thumb while the other types: every letter is a capital until shift

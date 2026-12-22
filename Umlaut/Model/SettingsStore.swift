@@ -27,6 +27,8 @@ final class SettingsStore: ObservableObject {
     @Published var autoCapitalize = true { didSet { write { settings.autoCapitalize = autoCapitalize } } }
     @Published var doubleSpacePeriod = true { didSet { write { settings.doubleSpacePeriod = doubleSpacePeriod } } }
     @Published var longPressNumbers = true { didSet { write { settings.longPressNumbers = longPressNumbers } } }
+    /// Seconds until a hold opens its bubble.
+    @Published var longPressDelay = KeyboardSettings.defaultLongPressDelay { didSet { write { settings.longPressDelay = longPressDelay } } }
     @Published var commaKey = true { didSet { write { settings.commaKey = commaKey } } }
     /// Two halves on the iPhone Duo's inner display held sideways.
     @Published var splitKeyboard = true { didSet { write { settings.splitKeyboard = splitKeyboard } } }
@@ -34,7 +36,7 @@ final class SettingsStore: ObservableObject {
     @Published var smartHitTargets = true { didSet { write { settings.smartHitTargets = smartHitTargets } } }
     @Published var adaptiveTapMap = true { didSet { write { settings.adaptiveTapMap = adaptiveTapMap } } }
     @Published var learnWords = true { didSet { write { settings.learnWords = learnWords } } }
-    @Published var justinMode = false { didSet { write { settings.justinMode = justinMode } } }
+    @Published var returnToLetters = true { didSet { write { settings.returnToLetters = returnToLetters } } }
 
     // MARK: Sprachen
 
@@ -178,13 +180,14 @@ final class SettingsStore: ObservableObject {
         autoCapitalize = settings.autoCapitalize
         doubleSpacePeriod = settings.doubleSpacePeriod
         longPressNumbers = settings.longPressNumbers
+        longPressDelay = settings.longPressDelay
         commaKey = settings.commaKey
         splitKeyboard = settings.splitKeyboard
         emojiOnCommaKey = settings.emojiOnCommaKey
         smartHitTargets = settings.smartHitTargets
         adaptiveTapMap = settings.adaptiveTapMap
         learnWords = settings.learnWords
-        justinMode = settings.justinMode
+        returnToLetters = settings.returnToLetters
         enabledLanguages = settings.enabledLanguages
         currentLanguage = settings.currentLanguage
         germanUmlautKeys = settings.germanUmlautKeys

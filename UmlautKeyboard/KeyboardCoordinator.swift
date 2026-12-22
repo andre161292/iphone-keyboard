@@ -297,6 +297,7 @@ final class KeyboardCoordinator: NSObject {
         let h = KeyboardMetrics.heights(for: traits, screenSize: screenSize, keySize: settings.keySize,
                                          numberRow: settings.numberRow)
         view.suggestionHeight = h.suggestions
+        view.grid.holdDelay = settings.longPressDelay
         view.apply(theme: KeyboardTheme.current(traits: traits, settings: settings, appearance: keyboardAppearance))
         refreshLayoutOptions()
         view.setNeedsLayout()     // metrics may have changed even when the options did not

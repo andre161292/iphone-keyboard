@@ -119,7 +119,9 @@ public struct KeyboardGeometry: Hashable, Sendable {
             let fixedTotal = fixedWidths.reduce(0, +) + horizontalGap * CGFloat(row.keys.count - 1)
             let insets = (row.leadingInset + row.trailingInset) * (unit + horizontalGap)
             let hasSpace = row.keys.contains { $0.action == .space }
-            let spaceWidth = hasSpace ? max(unit, usableWidth - fixedTotal - insets) : 0
+            // The space bar takes what is left, but never less than the width it asks for.
+            let spaceMinimum = row.keys.first { $0.action == .space }.map { $0.width * unit + ($0.width - 1) * horizontalGap } ?? 0
+            let spaceWidth = hasSpace ? max(spaceMinimum, usableWidth - fixedTotal - insets) : 0
             let rowWidth = fixedTotal + spaceWidth + insets
             // Rows framed by function keys fill the width, the slack widening those two keys.
             let slack = !hasSpace && row.keys.count > 2 ? max(0, usableWidth - rowWidth) / 2 : 0

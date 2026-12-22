@@ -132,7 +132,7 @@ final class TapMapLearningTests: XCTestCase {
         XCTAssertEqual(tapMap.totalSamples, 4)
     }
 
-    func testSecureAndJustinFieldsDoNotLearn() {
+    func testSecureFieldsDoNotLearn() {
         var traits = FieldTraits()
         traits.isSecure = true
         input.traits = traits
@@ -140,11 +140,6 @@ final class TapMapLearningTests: XCTestCase {
         XCTAssertEqual(tapMap.totalSamples, 0)
         // …but the learned offsets still help hitting keys there.
         XCTAssertNotNil(input.state.tapOffsets)
-
-        input.traits = FieldTraits()
-        settings.justinMode = true
-        type("hallo ")
-        XCTAssertEqual(tapMap.totalSamples, 0)
     }
 }
 

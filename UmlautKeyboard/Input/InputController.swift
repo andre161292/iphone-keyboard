@@ -256,18 +256,6 @@ final class InputController {
 
     private var suggestionsAllowed: Bool { traits.allowsSuggestions }
     private var autocorrectAllowed: Bool { settings.autocorrect && traits.allowsAutocorrect }
-    /// „Justin-Modus“: every word becomes „Justin“ – in every field, regardless of the autocorrect
-    /// toggle, with no literal, alternate or backspace escape.
-    private var justinModeActive: Bool { settings.justinMode }
-
-    static let justinWord = "Justin"
-
-    /// „Justin“, or „JUSTIN“ when the typed word was written in all caps.
-    private static func justin(matching typed: String) -> String {
-        let letters = typed.filter(\.isLetter)
-        let allCaps = letters.count > 1 && letters.allSatisfy(\.isUppercase)
-        return allCaps ? justinWord.uppercased() : justinWord
-    }
 
     // MARK: Field / external changes
 
@@ -360,9 +348,9 @@ final class InputController {
     }
 
     /// What the next letter is likely to be, so likely keys can grow their touch area. Off in
-    /// fields without suggestions (passwords, URLs), inside a word, and in Justin mode.
+    /// fields without suggestions (passwords, URLs) and inside a word.
     private func buildLetterPrior() -> LetterPrior? {
-        guard settings.smartHitTargets, suggestionsAllowed, state.layer == .letters, !justinModeActive,
+        guard settings.smartHitTargets, suggestionsAllowed, state.layer == .letters,
               let engine, engine.language == language, !cursorIsInsideWord else { return nil }
         return engine.predictor.letterPrior(prefix: composingWord, previous: previousWord)
     }
@@ -397,7 +385,6 @@ final class InputController {
         var allowed: Bool
         var autocorrectAllowed: Bool
         var predictions: Bool
-        var justinMode: Bool
         /// The assistant's entries for the strip, already checked against the document.
         var ai: [Suggestion] = []
         /// The AI entry is a corrected sentence: it gets the whole strip.
@@ -407,7 +394,7 @@ final class InputController {
     /// The strip's AI entries: the pending sentence correction while the sentence still ends the
     /// text, else the continuations while the text is still the context they were made for.
     private func aiSuggestions() -> (items: [Suggestion], fillsStrip: Bool) {
-        guard suggestionsAllowed, !justinModeActive, composingWord.isEmpty else { return ([], false) }
+        guard suggestionsAllowed, composingWord.isEmpty else { return ([], false) }
         if let ai = aiSentence {
             if let found = AIText.lastSentence(in: textBefore), found.sentence == ai.original {
                 return ([Suggestion(text: ai.corrected, kind: .ai)], true)
@@ -422,11 +409,10 @@ final class InputController {
 
     private func suggestionInput(layer: KeyboardLayer) -> SuggestionInput {
         let engine = suggestionsAllowed && layer == .letters && self.engine?.language == language ? self.engine : nil
-        let justin = justinModeActive
         let ai: (items: [Suggestion], fillsStrip: Bool) = engine == nil ? ([], false) : aiSuggestions()
         let composing = engine == nil ? "" : composingWord
         // Only the correction search needs context; skip the reads when nothing will run.
-        let needsContext = engine != nil && !justin
+        let needsContext = engine != nil
         return SuggestionInput(
             composing: composing,
             previous: needsContext ? previousWord : nil,
@@ -437,7 +423,6 @@ final class InputController {
             allowed: suggestionsAllowed && layer == .letters,
             autocorrectAllowed: autocorrectAllowed,
             predictions: settings.predictions,
-            justinMode: justin,
             ai: engine == nil ? [] : ai.items,
             aiFillsStrip: engine == nil ? false : ai.fillsStrip)
     }
@@ -446,9 +431,6 @@ final class InputController {
     private static func buildSuggestions(_ input: SuggestionInput, found: ([Correction]) -> Void = { _ in }) -> [Suggestion] {
         guard input.allowed, let engine = input.engine else { return [] }
         let composing = input.composing
-        if input.justinMode {
-            return [Suggestion(text: justin(matching: composing), kind: composing.isEmpty ? .prediction : .primary)]
-        }
         if composing.isEmpty {
             if case .swipe(let word, let alternates, _) = input.lastCommit {
                 var items = [Suggestion(text: word, kind: .primary)]
@@ -595,7 +577,7 @@ final class InputController {
     /// It closes right after a word, and after a space too while a quote in the paragraph is
     /// still open ("„Hallo " after a glide); otherwise it opens.
     private func smartQuote(_ raw: String) -> (text: String, closes: Bool)? {
-        guard raw == "\"", autocorrectAllowed, !justinModeActive else { return nil }
+        guard raw == "\"", autocorrectAllowed else { return nil }
         let (open, close): (Character, Character) = language == .german ? ("„", "“") : ("“", "”")
         let before = textBefore
         let afterWord = before.last.map { !($0.isWhitespace || $0.isNewline || "([{/-–—".contains($0)) } ?? false
@@ -614,9 +596,10 @@ final class InputController {
     }
 
     /// Takes the keyboard back to the letters once a symbol typed from the 123 key is followed
-    /// by a space, or right after an apostrophe (the rest of the word follows in letters).
+    /// by a space, or right after an apostrophe (the rest of the word follows in letters), unless the
+    /// user wants to stay there.
     private func returnToLettersIfDone(after typed: String) {
-        guard returnsToLetters, state.layer != .letters else { return }
+        guard settings.returnToLetters, returnsToLetters, state.layer != .letters else { return }
         if typed == " " {
             guard typedOnSymbols else { return }
         } else if typed != "'" && typed != "’" {
@@ -874,7 +857,7 @@ final class InputController {
 
     /// Tells the owner about a sentence that was just finished (once per sentence).
     private func notifySentenceIfCompleted() {
-        guard let onSentenceCompleted, suggestionsAllowed, !justinModeActive,
+        guard let onSentenceCompleted, suggestionsAllowed,
               let found = AIText.lastSentence(in: textBefore), found.sentence != lastNotifiedSentence else { return }
         lastNotifiedSentence = found.sentence
         onSentenceCompleted(found.sentence)
@@ -906,9 +889,9 @@ final class InputController {
         if let last = before.last, !last.isWhitespace, !last.isNewline, !autoSpacePending, !Self.openingDelimiters.contains(last) {
             insertText(" ")
         }
-        let cased = justinModeActive ? applyCase(to: Self.justinWord) : applyCase(to: best.word)
+        let cased = applyCase(to: best.word)
         insertText(cased + " ")
-        let alternates = justinModeActive ? [] : candidates.dropFirst().map { applyCase(to: $0.word) }
+        let alternates = candidates.dropFirst().map { applyCase(to: $0.word) }
         lastCommit = .swipe(word: cased, alternates: Array(alternates), autoSpace: true)
         autoSpacePending = true
         learn(word: cased, after: previous)
@@ -924,7 +907,7 @@ final class InputController {
 
     /// A decoded word cased the way `handleSwipe` will type it, for the live preview.
     func previewCased(_ word: String) -> String {
-        justinModeActive ? applyCase(to: Self.justinWord) : applyCase(to: word)
+        applyCase(to: word)
     }
 
     /// Applies shift / sentence casing to a dictionary word without lowercasing German nouns.
@@ -943,15 +926,6 @@ final class InputController {
     func accept(_ suggestion: Suggestion) {
         let composing = composingWord
         let previous = previousWord
-        if justinModeActive {
-            if composing.isEmpty, case .swipe = lastCommit { return }   // already „Justin“
-            if !composing.isEmpty { delete(count: composing.count) }
-            insertText(Self.justin(matching: composing) + " ")
-            lastCommit = .suggestion(word: Self.justinWord)
-            autoSpacePending = true
-            afterEdit(lastWasSpace: true, consumedShift: true)
-            return
-        }
         if suggestion.kind == .ai {
             if let ai = aiSentence, ai.corrected == suggestion.text {
                 applyAISentence()
@@ -1003,14 +977,6 @@ final class InputController {
         guard !composing.isEmpty else { return }
         let previous = previousWord
         lastCommit = nil
-        if justinModeActive {
-            wordTaps.removeAll()
-            let replacement = Self.justin(matching: composing)
-            guard replacement != composing else { return }
-            delete(count: composing.count)
-            insertText(replacement)
-            return
-        }
         guard suggestionsAllowed, let keyMap, let engine, engine.language == language else { wordTaps.removeAll(); return }
         if autocorrectAllowed, trigger == " " || trigger == "\n" || Self.sentenceTerminators.contains(trigger.first!) || trigger == "," {
             let corrections = correctionCache.corrections(for: composing, generation: suggestionGeneration.current)
@@ -1044,7 +1010,7 @@ final class InputController {
     private func learnTaps(typed: String, committed: String) -> Bool {
         defer { wordTaps.removeAll() }
         canUndoTapLearning = false
-        guard settings.adaptiveTapMap, suggestionsAllowed, !justinModeActive, let tapMap, let keyMap,
+        guard settings.adaptiveTapMap, suggestionsAllowed, let tapMap, let keyMap,
               wordTaps.count == typed.count, String(wordTaps.map(\.char)) == typed else { return false }
         let samples = TapMap.samples(taps: wordTaps.map(\.point), typed: typed, committed: committed, keyMap: keyMap)
         guard !samples.isEmpty else { return false }
@@ -1053,7 +1019,7 @@ final class InputController {
     }
 
     private func learn(word: String, after previous: String?) {
-        guard settings.learnWords, suggestionsAllowed, !justinModeActive, let engine, engine.language == language else { return }
+        guard settings.learnWords, suggestionsAllowed, let engine, engine.language == language else { return }
         engine.user.learn(word: word, after: previous)
     }
 
@@ -1080,7 +1046,7 @@ final class InputController {
         // Typing a character ends a manual shift override; auto-capitalisation takes over again.
         if consumedShift, !shiftHeld { shiftTouchedManually = false }
         refreshNow()
-        if lastWasSpace, composingCount == 0, suggestionsAllowed, !justinModeActive, let onWordBoundary {
+        if lastWasSpace, composingCount == 0, suggestionsAllowed, let onWordBoundary {
             onWordBoundary(textBefore)
         } else {
             onTyping?()

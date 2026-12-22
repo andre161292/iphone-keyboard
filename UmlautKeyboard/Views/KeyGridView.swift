@@ -80,7 +80,12 @@ final class KeyGridView: UIView {
     var isReturnAccented = false { didSet { if isReturnAccented != oldValue { keyViews["return"]?.isAccented = isReturnAccented } } }
 
     /// How long a finger rests on a key before its hold action / alternates bubble.
-    static let longPressDelay: TimeInterval = 0.42
+    static let longPressDelay: TimeInterval = KeyboardSettings.defaultLongPressDelay
+    /// The user's choice for `longPressDelay`. The space bar keeps the default: its hold moves
+    /// the cursor, and a thumb often rests there a little.
+    var holdDelay: TimeInterval = KeyGridView.longPressDelay
+
+    private func holdDelay(for key: Key) -> TimeInterval { key.action == .space ? Self.longPressDelay : holdDelay }
     /// The bottom-row period key: the lower row of its hold bubble ends in a gear that opens the
     /// app's settings.
     static let settingsKeyID = "."
@@ -722,13 +727,14 @@ final class KeyGridView: UIView {
     }
 
     private func scheduleLongPress(for state: TouchState) {
-        state.longPressTimer = Timer.scheduledTimer(withTimeInterval: Self.longPressDelay, repeats: false) { [weak self, weak state] _ in
+        let delay = holdDelay(for: state.currentFrame.key)
+        state.longPressTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self, weak state] _ in
             guard let self, let state, state.mode == .pending else { return }
             // Firing far too late means the run loop was stalled, and the lift that ends this
             // tap is most likely queued right behind: a quick tap must stay a quick tap and
             // never turn into a hold that swallows it or opens the bubble. A finger that really
             // is still down gets a fresh, correctly timed window.
-            if CACurrentMediaTime() - state.startTime > Self.longPressDelay + 0.3 {
+            if CACurrentMediaTime() - state.startTime > delay + 0.3 {
                 state.startTime = CACurrentMediaTime()
                 self.scheduleLongPress(for: state)
                 return

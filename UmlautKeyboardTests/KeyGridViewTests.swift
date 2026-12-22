@@ -221,6 +221,27 @@ final class KeyGridViewTests: XCTestCase {
         }
     }
 
+    /// The hold time is adjustable; the space bar keeps its own.
+    func testHoldDelayIsAdjustable() {
+        grid.holdDelay = 0.7
+        let early = press("h")
+        spin(0.5)
+        release(early)
+        XCTAssertEqual(recorder.taps, ["h"], "not long enough")
+        XCTAssertEqual(recorder.alternates, [])
+        grid.holdDelay = 0.2
+        let hold = press("h")
+        spin(0.3)
+        release(hold)
+        spin(0.02)
+        XCTAssertEqual(recorder.alternates, ["-"])
+        let space = press("space")
+        spin(0.3)
+        XCTAssertFalse(grid.isTrackpadMode)
+        release(space)
+        XCTAssertEqual(recorder.taps, ["h", "space"])
+    }
+
     // MARK: Fast typing
 
     /// Thirty taps with no run-loop turn in between (what a stalled main thread sees when it

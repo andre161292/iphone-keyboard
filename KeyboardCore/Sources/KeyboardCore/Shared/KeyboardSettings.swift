@@ -140,7 +140,7 @@ public final class KeyboardSettings: @unchecked Sendable {
             Keys.predictions: true, Keys.doubleSpacePeriod: true, Keys.keyPreview: true,
             Keys.haptics: true, Keys.sound: true, Keys.swipeTrail: true, Keys.learnWords: true,
             Keys.theme: Theme.system.rawValue, Keys.accent: Accent.blue.rawValue, Keys.keySize: KeySize.regular.rawValue,
-            Keys.longPressNumbers: true, Keys.commaKey: true, Keys.emojiOnCommaKey: true, Keys.smartHitTargets: true, Keys.adaptiveTapMap: true, Keys.justinMode: false, Keys.onboardingDone: false,
+            Keys.longPressNumbers: true, Keys.longPressDelay: Self.defaultLongPressDelay, Keys.commaKey: true, Keys.emojiOnCommaKey: true, Keys.smartHitTargets: true, Keys.adaptiveTapMap: true, Keys.returnToLetters: true, Keys.onboardingDone: false,
             Keys.germanUmlautKeys: true, Keys.numberRow: false, Keys.emojiKey: false, Keys.compactShift: false, Keys.splitKeyboard: true,
             Keys.clipboardHistory: false, Keys.clipboardRetention: ClipboardRetention.day.rawValue,
             Keys.enabledLanguages: [KeyboardLanguage.default.rawValue], Keys.currentLanguage: KeyboardLanguage.default.rawValue,
@@ -164,11 +164,12 @@ public final class KeyboardSettings: @unchecked Sendable {
         static let accent = "accent"
         static let keySize = "keySize"
         static let longPressNumbers = "longPressNumbers"
+        static let longPressDelay = "longPressDelay"
         static let commaKey = "commaKey"
         static let emojiOnCommaKey = "emojiOnCommaKey"
         static let smartHitTargets = "smartHitTargets"
         static let adaptiveTapMap = "adaptiveTapMap"
-        static let justinMode = "justinMode"
+        static let returnToLetters = "returnToLetters"
         static let onboardingDone = "onboardingDone"
         static let germanUmlautKeys = "germanUmlautKeys"
         static let keyArrangement = "keyArrangement"
@@ -200,6 +201,14 @@ public final class KeyboardSettings: @unchecked Sendable {
     public var sound: Bool { get { defaults.bool(forKey: Keys.sound) } set { defaults.set(newValue, forKey: Keys.sound) } }
     public var swipeTrail: Bool { get { defaults.bool(forKey: Keys.swipeTrail) } set { defaults.set(newValue, forKey: Keys.swipeTrail) } }
     public var learnWords: Bool { get { defaults.bool(forKey: Keys.learnWords) } set { defaults.set(newValue, forKey: Keys.learnWords) } }
+    /// Seconds a finger rests on a key before its hold bubble opens.
+    public var longPressDelay: Double {
+        get { min(max(defaults.double(forKey: Keys.longPressDelay), Self.longPressDelayRange.lowerBound), Self.longPressDelayRange.upperBound) }
+        set { defaults.set(newValue, forKey: Keys.longPressDelay) }
+    }
+    public static let defaultLongPressDelay = 0.42
+    /// Below this quick taps would open the bubble, above it a hold feels broken.
+    public static let longPressDelayRange = 0.2...0.9
     /// Holding a letter offers its symbol (or digit), see `Key.holdSymbol`.
     public var longPressNumbers: Bool { get { defaults.bool(forKey: Keys.longPressNumbers) } set { defaults.set(newValue, forKey: Keys.longPressNumbers) } }
     /// Shows a comma key left of the space bar.
@@ -212,8 +221,9 @@ public final class KeyboardSettings: @unchecked Sendable {
     /// The keyboard learns where this user's fingers land on each letter key and shifts the hit
     /// targets accordingly (see `TapMap`).
     public var adaptiveTapMap: Bool { get { defaults.bool(forKey: Keys.adaptiveTapMap) } set { defaults.set(newValue, forKey: Keys.adaptiveTapMap) } }
-    /// Every typed or swiped word is replaced by „Justin“.
-    public var justinMode: Bool { get { defaults.bool(forKey: Keys.justinMode) } set { defaults.set(newValue, forKey: Keys.justinMode) } }
+    /// A space after a symbol, or an apostrophe, takes the keyboard from the symbols back to the
+    /// letters. Off, it stays until „ABC“ is tapped.
+    public var returnToLetters: Bool { get { defaults.bool(forKey: Keys.returnToLetters) } set { defaults.set(newValue, forKey: Keys.returnToLetters) } }
     public var onboardingDone: Bool { get { defaults.bool(forKey: Keys.onboardingDone) } set { defaults.set(newValue, forKey: Keys.onboardingDone) } }
     /// The German layout shows ü/ö/ä as keys of their own. Off, it has ten keys per row like the
     /// English one and the umlauts are reached by holding u/o/a (ß stays on s).

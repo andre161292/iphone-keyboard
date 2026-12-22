@@ -92,6 +92,16 @@ struct SettingsView: View {
                 Toggle("Automatische Großschreibung", isOn: $settings.autoCapitalize)
                 Toggle("Punkt durch doppeltes Leerzeichen", isOn: $settings.doubleSpacePeriod)
                 Toggle("Sonderzeichen durch langes Drücken", isOn: $settings.longPressNumbers)
+                longPressDelayRow
+                Toggle(isOn: $settings.returnToLetters) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Nach Sonderzeichen zurück zu ABC")
+                        Text("Ein Leerzeichen oder Apostroph wechselt zurück zu den Buchstaben.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityIdentifier("return-to-letters")
                 Toggle("Dynamische Tastenflächen", isOn: $settings.smartHitTargets)
                 Toggle("Neue Wörter lernen", isOn: $settings.learnWords)
             }
@@ -112,12 +122,6 @@ struct SettingsView: View {
                 Text("Komma und Emoji")
             } footer: {
                 Text("Eine Taste für beides: Tippen schreibt ein Komma, Halten öffnet die Emoji-Tastatur. Die Emoji-Taste neben dem Komma gibt es auf Wunsch zusätzlich, die Leertaste wird dafür kürzer. Ist beides ausgeschaltet, erscheint eine Emoji-Taste anstelle der Globus-Taste, wenn keine weitere Tastatur eingerichtet ist.")
-            }
-
-            Section {
-                Toggle("Justin-Modus", isOn: $settings.justinMode)
-            } footer: {
-                Text("Jedes getippte oder gewischte Wort wird zu „Justin“ – ohne Ausnahme, in jedem Textfeld.")
             }
 
             Section {
@@ -218,6 +222,33 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Einstellungen")
+    }
+
+    /// Counts for every key with something on a hold, so it stays when the symbols are off.
+    private var longPressDelayRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent("Haltezeit", value: Self.seconds(settings.longPressDelay))
+            Slider(value: $settings.longPressDelay, in: KeyboardSettings.longPressDelayRange, step: 0.02) {
+                Text("Haltezeit")
+            } minimumValueLabel: {
+                Text("kurz").font(.footnote).foregroundStyle(.secondary)
+            } maximumValueLabel: {
+                Text("lang").font(.footnote).foregroundStyle(.secondary)
+            }
+            .accessibilityValue(Self.seconds(settings.longPressDelay))
+            .accessibilityIdentifier("long-press-delay")
+            if abs(settings.longPressDelay - KeyboardSettings.defaultLongPressDelay) > 0.005 {
+                Button("Auf Standard zurücksetzen (\(Self.seconds(KeyboardSettings.defaultLongPressDelay)))") {
+                    settings.longPressDelay = KeyboardSettings.defaultLongPressDelay
+                }
+                .font(.footnote)
+                .buttonStyle(.borderless)
+            }
+        }
+    }
+
+    private static func seconds(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(2)).locale(Locale(identifier: "de_DE"))) + " s"
     }
 
     private static var versionString: String {
