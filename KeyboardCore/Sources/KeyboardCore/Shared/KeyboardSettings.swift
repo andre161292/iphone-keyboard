@@ -141,7 +141,7 @@ public final class KeyboardSettings: @unchecked Sendable {
             Keys.haptics: true, Keys.sound: true, Keys.swipeTrail: true, Keys.learnWords: true,
             Keys.theme: Theme.system.rawValue, Keys.accent: Accent.blue.rawValue, Keys.keySize: KeySize.regular.rawValue,
             Keys.longPressNumbers: true, Keys.commaKey: true, Keys.emojiOnCommaKey: true, Keys.smartHitTargets: true, Keys.adaptiveTapMap: true, Keys.justinMode: false, Keys.onboardingDone: false,
-            Keys.germanUmlautKeys: true, Keys.staggeredRows: false, Keys.numberRow: false, Keys.emojiKey: false, Keys.splitKeyboard: true,
+            Keys.germanUmlautKeys: true, Keys.numberRow: false, Keys.emojiKey: false, Keys.splitKeyboard: true,
             Keys.clipboardHistory: false, Keys.clipboardRetention: ClipboardRetention.day.rawValue,
             Keys.enabledLanguages: [KeyboardLanguage.default.rawValue], Keys.currentLanguage: KeyboardLanguage.default.rawValue,
         ])
@@ -171,6 +171,8 @@ public final class KeyboardSettings: @unchecked Sendable {
         static let justinMode = "justinMode"
         static let onboardingDone = "onboardingDone"
         static let germanUmlautKeys = "germanUmlautKeys"
+        static let keyArrangement = "keyArrangement"
+        /// Before there was a third arrangement; read while `keyArrangement` was never set.
         static let staggeredRows = "staggeredRows"
         static let numberRow = "numberRow"
         static let emojiKey = "emojiKey"
@@ -214,9 +216,14 @@ public final class KeyboardSettings: @unchecked Sendable {
     /// The German layout shows ü/ö/ä as keys of their own. Off, it has ten keys per row like the
     /// English one and the umlauts are reached by holding u/o/a (ß stays on s).
     public var germanUmlautKeys: Bool { get { defaults.bool(forKey: Keys.germanUmlautKeys) } set { defaults.set(newValue, forKey: Keys.germanUmlautKeys) } }
-    /// The letter rows are offset against each other instead of forming an even grid
-    /// (see `LayoutOptions.staggeredRows`).
-    public var staggeredRows: Bool { get { defaults.bool(forKey: Keys.staggeredRows) } set { defaults.set(newValue, forKey: Keys.staggeredRows) } }
+    /// Even grid, staggered rows or honeycomb (see `KeyArrangement`).
+    public var keyArrangement: KeyArrangement {
+        get {
+            if let raw = defaults.string(forKey: Keys.keyArrangement), let stored = KeyArrangement(rawValue: raw) { return stored }
+            return defaults.bool(forKey: Keys.staggeredRows) ? .staggered : .grid
+        }
+        set { defaults.set(newValue.rawValue, forKey: Keys.keyArrangement) }
+    }
     /// A row of digits above the letters; the keyboard grows by it.
     public var numberRow: Bool { get { defaults.bool(forKey: Keys.numberRow) } set { defaults.set(newValue, forKey: Keys.numberRow) } }
     /// An emoji key of its own to the right of the comma key.

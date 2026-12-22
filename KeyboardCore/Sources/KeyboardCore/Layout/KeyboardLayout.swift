@@ -103,13 +103,36 @@ public struct KeyRow: Hashable, Sendable {
     }
 }
 
+/// How the letter rows sit against each other. The order of the keys is the same in all of them.
+public enum KeyArrangement: String, CaseIterable, Sendable, Identifiable {
+    /// The rows form an even grid.
+    case grid
+    /// The rows are offset like on an ordinary keyboard (`StaggeredArrangement`).
+    case staggered
+    /// Hexagonal keys that interlock (`HoneycombArrangement`).
+    case honeycomb
+
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .grid: return "Raster"
+        case .staggered: return "Versetzt"
+        case .honeycomb: return "Waben"
+        }
+    }
+}
+
 public struct KeyboardLayout: Hashable, Sendable {
     public let layer: KeyboardLayer
     public let rows: [KeyRow]
     /// Number of standard key widths that must fit in one row (sets the unit width).
     public let columns: CGFloat
+    /// The keys are cells of a honeycomb: `KeyboardGeometry` interlocks the rows, and widths and
+    /// insets count cells, without gaps between them.
+    public let isHoneycomb: Bool
 
-    public init(layer: KeyboardLayer, rows: [KeyRow], columns: CGFloat) {
+    public init(layer: KeyboardLayer, rows: [KeyRow], columns: CGFloat, isHoneycomb: Bool = false) {
+        self.isHoneycomb = isHoneycomb
         self.layer = layer
         self.rows = rows
         self.columns = columns
@@ -137,9 +160,8 @@ public struct LayoutOptions: Hashable, Sendable {
     /// German letters layer with ü/ö/ä as keys of their own (eleven per row). Off, the German
     /// layout has ten keys per row like QWERTY and the umlauts sit on a hold of u/o/a.
     public var germanUmlautKeys: Bool
-    /// Offsets the letter rows by half a key and sets shift and backspace apart, like on an
-    /// ordinary keyboard, instead of the even grid. The keys themselves stay the same.
-    public var staggeredRows: Bool
+    /// Grid, staggered rows or honeycomb. The keys themselves stay the same.
+    public var arrangement: KeyArrangement
     /// Adds a row 1 … 0 above the letters. The other layers have their digits anyway.
     public var numberRow: Bool
     /// Adds an emoji key between the comma (or "@") key and the space bar, whatever a hold on
@@ -149,7 +171,7 @@ public struct LayoutOptions: Hashable, Sendable {
     public init(needsGlobeKey: Bool = true, showsEmojiKey: Bool = true, isEmailOrURL: Bool = false,
                 showsCommaKey: Bool = true, emojiOnCommaKey: Bool = true,
                 language: KeyboardLanguage = .default, showsLanguageName: Bool = false,
-                germanUmlautKeys: Bool = true, staggeredRows: Bool = false,
+                germanUmlautKeys: Bool = true, arrangement: KeyArrangement = .grid,
                 numberRow: Bool = false, emojiKeyAfterComma: Bool = false) {
         self.needsGlobeKey = needsGlobeKey
         self.showsEmojiKey = showsEmojiKey
@@ -159,7 +181,7 @@ public struct LayoutOptions: Hashable, Sendable {
         self.language = language
         self.showsLanguageName = showsLanguageName
         self.germanUmlautKeys = germanUmlautKeys
-        self.staggeredRows = staggeredRows
+        self.arrangement = arrangement
         self.numberRow = numberRow
         self.emojiKeyAfterComma = emojiKeyAfterComma
     }

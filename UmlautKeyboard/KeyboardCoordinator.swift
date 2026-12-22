@@ -322,7 +322,7 @@ final class KeyboardCoordinator: NSObject {
                                     emojiOnCommaKey: settings.emojiOnCommaKey,
                                     language: language, showsLanguageName: settings.hasMultipleLanguages,
                                     germanUmlautKeys: settings.germanUmlautKeys,
-                                    staggeredRows: settings.staggeredRows,
+                                    arrangement: settings.keyArrangement,
                                     numberRow: settings.numberRow,
                                     emojiKeyAfterComma: settings.emojiKey)
         // Called after every keystroke (the host reports each edit back); only a real change

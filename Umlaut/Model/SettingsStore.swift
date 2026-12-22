@@ -52,8 +52,8 @@ final class SettingsStore: ObservableObject {
     /// ü/ö/ä as keys of their own on the German layout; off, they sit on a hold of u/o/a.
     @Published var germanUmlautKeys = true { didSet { write { settings.germanUmlautKeys = germanUmlautKeys } } }
 
-    /// Letter rows offset against each other instead of an even grid.
-    @Published var staggeredRows = false { didSet { write { settings.staggeredRows = staggeredRows } } }
+    /// Even grid, staggered rows or honeycomb.
+    @Published var keyArrangement: KeyArrangement = .grid { didSet { write { settings.keyArrangement = keyArrangement } } }
     /// Digits above the letters.
     @Published var numberRow = false { didSet { write { settings.numberRow = numberRow } } }
     /// An emoji key to the right of the comma key.
@@ -186,7 +186,7 @@ final class SettingsStore: ObservableObject {
         enabledLanguages = settings.enabledLanguages
         currentLanguage = settings.currentLanguage
         germanUmlautKeys = settings.germanUmlautKeys
-        staggeredRows = settings.staggeredRows
+        keyArrangement = settings.keyArrangement
         numberRow = settings.numberRow
         emojiKey = settings.emojiKey
         clipboardHistory = settings.clipboardHistory

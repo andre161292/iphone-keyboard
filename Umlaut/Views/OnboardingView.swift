@@ -45,7 +45,7 @@ struct OnboardingView: View {
                             keySize: settings.keySize,
                             trail: .hallo,
                             animatesTrail: true,
-                            staggeredRows: settings.staggeredRows,
+                            arrangement: settings.keyArrangement,
                             numberRow: settings.numberRow,
                             emojiKey: settings.emojiKey)
                 .shadow(color: .black.opacity(0.12), radius: 14, y: 6)

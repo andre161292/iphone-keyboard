@@ -23,7 +23,7 @@ struct KeyboardPreview: View {
     var language: KeyboardLanguage = .default
     var showsLanguageName = false
     var germanUmlautKeys = true
-    var staggeredRows = false
+    var arrangement: KeyArrangement = .grid
     var numberRow = false
     var emojiKey = false
 
@@ -41,7 +41,7 @@ struct KeyboardPreview: View {
         KeyboardLayouts.letters(options: LayoutOptions(showsCommaKey: showsCommaKey, emojiOnCommaKey: emojiOnCommaKey,
                                                        language: language, showsLanguageName: showsLanguageName,
                                                        germanUmlautKeys: germanUmlautKeys,
-                                                       staggeredRows: staggeredRows, numberRow: numberRow,
+                                                       arrangement: arrangement, numberRow: numberRow,
                                                        emojiKeyAfterComma: emojiKey))
     }
 
@@ -84,11 +84,12 @@ struct KeyboardPreview: View {
         let isReturn = key.action == .newline
         let radius = max(2, 8 * scale)
         ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
+            let shape = CapShape(outline: keyFrame.capPath(cornerRadius: radius * 0.6).map { Path($0) }, cornerRadius: radius)
+            shape
                 .fill(capColor(for: key, isReturn: isReturn))
                 .overlay(
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(Color.white.opacity(isDark ? 0.16 : 0.7), lineWidth: max(0.5, scale * 0.8))
+                    shape
+                        .stroke(Color.white.opacity(isDark ? 0.16 : 0.7), lineWidth: max(0.5, scale * 0.8))
                         .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .center))
                 )
                 .shadow(color: .black.opacity(isDark ? 0.42 : 0.28), radius: max(0.3, scale * 0.6), x: 0, y: max(0.5, scale))
@@ -99,8 +100,8 @@ struct KeyboardPreview: View {
                 Image(systemName: "face.smiling")
                     .font(.system(size: geometry.rowHeight * 0.2, weight: .medium))
                     .foregroundStyle((isDark ? Color.white : Color.black).opacity(0.45))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(max(1, 2 * scale))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: keyFrame.tip > 0 ? .top : .topTrailing)
+                    .padding(max(1, keyFrame.tip > 0 ? keyFrame.tip * 0.6 : 2 * scale))
             }
         }
     }
@@ -170,6 +171,16 @@ struct KeyboardPreview: View {
         withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: false)) {
             isAnimatingTrail = true
         }
+    }
+}
+
+/// A key cap: the honeycomb outline, or a rounded rectangle where there is none.
+private struct CapShape: Shape {
+    var outline: Path?
+    var cornerRadius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        outline ?? Path(roundedRect: rect, cornerRadius: cornerRadius, style: .continuous)
     }
 }
 

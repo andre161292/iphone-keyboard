@@ -19,6 +19,10 @@ final class KeyView: UIView {
     private let iconView = UIImageView()
     private var theme: KeyboardTheme
     private(set) var isPressed = false
+    /// Draws the cap of a honeycomb key; nil while the view itself is the rounded rectangle.
+    private var hexagon: CAShapeLayer?
+    /// Height of the points above and below the upright sides of a honeycomb key.
+    private var tip: CGFloat = 0
 
     /// Long-press digit/symbol shown in the corner (top row numbers).
     var hint: String? { didSet { if hint != oldValue { hintLabel.text = hint; hintLabel.isHidden = hint == nil; setNeedsLayout() } } }
@@ -70,6 +74,45 @@ final class KeyView: UIView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Gives the key the shape `frame` asks for: a honeycomb cap or the rounded rectangle.
+    func setShape(of frame: KeyFrame) {
+        guard let path = frame.capPath(cornerRadius: theme.cornerRadius * 0.6) else { return }
+        tip = frame.tip
+        if hexagon == nil {
+            let shape = CAShapeLayer()
+            layer.insertSublayer(shape, at: 0)
+            hexagon = shape
+            backgroundColor = .clear
+            // The corners are cut off: the hint sits in the upper point instead.
+            hintLabel.textAlignment = .center
+            refresh()
+        }
+        guard hexagon?.path != path else { return }
+        withoutActions { hexagon?.path = path }
+        setNeedsLayout()
+    }
+
+    private func withoutActions(_ changes: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        changes()
+        CATransaction.commit()
+    }
+
+    /// `fades`: a layer of its own does not take part in the view animation around a release, so
+    /// it fades by itself.
+    private func fill(_ color: UIColor, fades: Bool) {
+        guard let hexagon else { backgroundColor = color; return }
+        if fades {
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(0.16)
+            hexagon.fillColor = color.cgColor
+            CATransaction.commit()
+        } else {
+            withoutActions { hexagon.fillColor = color.cgColor }
+        }
+    }
+
     func apply(theme: KeyboardTheme) {
         self.theme = theme
         layer.cornerRadius = theme.cornerRadius
@@ -84,7 +127,7 @@ final class KeyView: UIView {
             refresh()
         } else {
             UIView.animate(withDuration: 0.16, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
-                self.refresh()
+                self.refresh(fades: true)
             }
         }
     }
@@ -109,6 +152,15 @@ final class KeyView: UIView {
         iconView.frame = bounds
         hintLabel.frame = CGRect(x: 0, y: 1, width: bounds.width - 3.5, height: 11)
         hintIcon.frame = CGRect(x: bounds.width - 16, y: 2, width: 12, height: 12)
+        if let hexagon {
+            withoutActions { hexagon.frame = bounds }
+            hintLabel.frame = CGRect(x: 0, y: min(tip * 0.6, 6), width: bounds.width, height: 11)
+            hintIcon.frame = CGRect(x: bounds.midX - 6, y: min(tip * 0.5, 5), width: 12, height: 12)
+            // Room for the hint above the letter, which has the whole height of the cap here.
+            if hint != nil || key.longPressAction == .emoji { label.frame = bounds.offsetBy(dx: 0, dy: 4) }
+            layer.shadowPath = hexagon.path
+            return
+        }
         let r = layer.cornerRadius
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: r).cgPath
     }
@@ -135,7 +187,7 @@ final class KeyView: UIView {
         return image
     }
 
-    private func refresh() {
+    private func refresh(fades: Bool = false) {
         if key.isLetter, let c = key.character {
             accessibilityLabel = shiftState.isActive ? String(c).uppercased() : String(c)
         }
@@ -152,7 +204,7 @@ final class KeyView: UIView {
         } else {
             base = isPressed ? theme.keyPressedBackground : theme.keyBackground
         }
-        backgroundColor = base
+        fill(base, fades: fades)
         layer.shadowColor = theme.keyShadow.cgColor
         layer.shadowOpacity = theme.keyShadowOpacity
 

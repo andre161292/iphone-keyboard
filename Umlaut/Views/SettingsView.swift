@@ -61,7 +61,7 @@ struct SettingsView: View {
                 NavigationLink {
                     KeyArrangementView()
                 } label: {
-                    LabeledContent("Tastenanordnung", value: settings.staggeredRows ? "Versetzt" : "Raster")
+                    LabeledContent("Tastenanordnung", value: settings.keyArrangement.title)
                 }
                 .accessibilityIdentifier("key-arrangement")
                 Toggle("Zahlenreihe", isOn: $settings.numberRow)
@@ -69,7 +69,7 @@ struct SettingsView: View {
             } header: {
                 Text("Tasten")
             } footer: {
-                Text("Gleichmäßiges Raster oder versetzte Reihen wie auf einer normalen Tastatur. Die Zahlenreihe zeigt 1 bis 0 über den Buchstaben und macht die Tastatur etwas höher.")
+                Text("Gleichmäßiges Raster, versetzte Reihen wie auf einer normalen Tastatur oder sechseckige Waben. Die Zahlenreihe zeigt 1 bis 0 über den Buchstaben und macht die Tastatur etwas höher.")
             }
 
             if settings.isEnabled(.german) {
@@ -141,7 +141,7 @@ struct SettingsView: View {
                                 language: settings.currentLanguage,
                                 showsLanguageName: settings.enabledLanguages.count > 1,
                                 germanUmlautKeys: settings.germanUmlautKeys,
-                                staggeredRows: settings.staggeredRows,
+                                arrangement: settings.keyArrangement,
                                 numberRow: settings.numberRow,
                                 emojiKey: settings.emojiKey)
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))

@@ -5,7 +5,7 @@ import CoreGraphics
 /// `LayoutOptions.numberRow`: digits above the letters.
 final class NumberRowTests: XCTestCase {
     private func geometry(staggered: Bool, language: KeyboardLanguage = .german) -> KeyboardGeometry {
-        let options = LayoutOptions(needsGlobeKey: false, language: language, staggeredRows: staggered, numberRow: true)
+        let options = LayoutOptions(needsGlobeKey: false, language: language, arrangement: staggered ? .staggered : .grid, numberRow: true)
         return KeyboardGeometry(layout: KeyboardLayouts.letters(options: options), size: CGSize(width: 402, height: 270))
     }
 

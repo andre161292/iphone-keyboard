@@ -236,6 +236,7 @@ final class KeyGridView: UIView {
         for kf in geometry.keyFrames {
             let v = keyViews[kf.key.id]
             v?.frame = kf.frame
+            v?.setShape(of: kf)
             v?.isCompact = geometry.rowHeight < 40
             v?.hint = (delegate?.longPressNumbersEnabled ?? true) && layout.layer == .letters ? topRowDigits[kf.key.label] : nil
         }
@@ -380,7 +381,7 @@ final class KeyGridView: UIView {
                     if kf.key.action != .space {
                         feedback.keyTap()
                         if delegate?.keyPreviewEnabled ?? true, kf.key.isLetter || (!kf.key.isFunction && kf.key.character != nil) {
-                            popup.showPreview(text: displayText(for: kf.key), keyFrame: kf.frame, in: popupArea)
+                            popup.showPreview(text: displayText(for: kf.key), keyFrame: kf.body, keyTip: kf.tip, in: popupArea)
                         }
                     } else {
                         feedback.keyTap()
@@ -436,7 +437,7 @@ final class KeyGridView: UIView {
                         state.startTime = CACurrentMediaTime()
                         scheduleLongPress(for: state)
                         if delegate?.keyPreviewEnabled ?? true, kf.key.isLetter {
-                            popup.showPreview(text: displayText(for: kf.key), keyFrame: kf.frame, in: popupArea)
+                            popup.showPreview(text: displayText(for: kf.key), keyFrame: kf.body, keyTip: kf.tip, in: popupArea)
                         } else {
                             popup.hide()
                         }
@@ -478,7 +479,7 @@ final class KeyGridView: UIView {
                     state.currentFrame = kf
                     keyViews[kf.key.id]?.setPressed(true)
                     if !kf.key.isFunction, kf.key.character != nil {
-                        if delegate?.keyPreviewEnabled ?? true { popup.showPreview(text: displayText(for: kf.key), keyFrame: kf.frame, in: popupArea) }
+                        if delegate?.keyPreviewEnabled ?? true { popup.showPreview(text: displayText(for: kf.key), keyFrame: kf.body, keyTip: kf.tip, in: popupArea) }
                         feedback.selectionTick()
                     } else {
                         popup.hide()
@@ -791,7 +792,7 @@ final class KeyGridView: UIView {
         }
         state.mode = .alternates
         let preferLeft = kf.frame.midX > bounds.midX
-        popup.showAlternates(options, keyFrame: kf.frame, in: popupArea, preferLeft: preferLeft, lowerRowCount: lowerRowCount)
+        popup.showAlternates(options, keyFrame: kf.body, keyTip: kf.tip, in: popupArea, preferLeft: preferLeft, lowerRowCount: lowerRowCount)
         feedback.selectionTick()
     }
 

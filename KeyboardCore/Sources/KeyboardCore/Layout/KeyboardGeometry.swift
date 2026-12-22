@@ -8,6 +8,21 @@ public struct KeyFrame: Hashable, Sendable {
     public let frame: CGRect
     /// Larger rectangle that owns touches (gaps are split between neighbours).
     public let hitFrame: CGRect
+    /// Corners of a honeycomb cap, in the grid's coordinates; empty for a rounded rectangle.
+    public let outline: [CGPoint]
+    /// How far a honeycomb cap's points stand out above and below its upright sides.
+    public let tip: CGFloat
+
+    init(key: Key, frame: CGRect, hitFrame: CGRect, outline: [CGPoint] = [], tip: CGFloat = 0) {
+        self.key = key
+        self.frame = frame
+        self.hitFrame = hitFrame
+        self.outline = outline
+        self.tip = tip
+    }
+
+    /// The part of the cap between its upright sides, without the points.
+    public var body: CGRect { frame.insetBy(dx: 0, dy: tip) }
 
     public var center: CGPoint { CGPoint(x: frame.midX, y: frame.midY) }
 }
@@ -65,6 +80,18 @@ public struct KeyboardGeometry: Hashable, Sendable {
     public init(layout: KeyboardLayout, size: CGSize, metrics: Metrics = .phonePortrait) {
         self.layout = layout
         self.size = size
+        if layout.isHoneycomb {
+            let splitGap = Self.splits(layout.layer) ? max(0, metrics.splitGap) : 0
+            let comb = HoneycombGeometry(layout: layout, size: size, metrics: metrics, splitGap: splitGap)
+            self.keyFrames = comb.keyFrames
+            // The rows interlock, so these describe the spacing of the keys, not their full height.
+            self.unitWidth = comb.pitchX - comb.gap
+            self.rowHeight = comb.pitchY - comb.gap
+            self.horizontalGap = comb.gap
+            self.verticalGap = comb.gap
+            self.isSplit = splitGap > 0
+            return
+        }
         horizontalGap = metrics.horizontalGap
         verticalGap = metrics.verticalGap
 
@@ -152,6 +179,8 @@ public struct KeyboardGeometry: Hashable, Sendable {
     }
 
     public func keyFrame(at point: CGPoint) -> KeyFrame? {
+        // The boxes of a honeycomb overlap: the nearest cap wins, which also shares out the gaps.
+        if layout.isHoneycomb { return keyFrames.min { $0.distance(to: point) < $1.distance(to: point) } }
         if let exact = keyFrames.first(where: { $0.hitFrame.contains(point) }) { return exact }
         // Outside every hit box (e.g. beyond the last row): pick the nearest key on the nearest row.
         return keyFrames.min { distanceSquared($0.hitFrame, point) < distanceSquared($1.hitFrame, point) }

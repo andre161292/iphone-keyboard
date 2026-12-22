@@ -5,7 +5,11 @@ import CoreGraphics
 public enum KeyboardLayouts {
     public static func layout(for layer: KeyboardLayer, options: LayoutOptions = LayoutOptions()) -> KeyboardLayout {
         var result = familyLayout(for: layer, options: options)
-        if options.staggeredRows { result = StaggeredArrangement.apply(to: result) }
+        switch options.arrangement {
+        case .grid: break
+        case .staggered: result = StaggeredArrangement.apply(to: result)
+        case .honeycomb: return HoneycombArrangement.apply(to: result, numberRow: options.numberRow)
+        }
         if options.numberRow, layer == .letters { result = addingNumberRow(to: result) }
         return result
     }

@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import KeyboardCore
 
-/// `LayoutOptions.staggeredRows`: the rows are offset, the keys stay the same.
+/// `KeyArrangement.staggered`: the rows are offset, the keys stay the same.
 final class StaggeredRowsTests: XCTestCase {
     private let size = CGSize(width: 402, height: 216)
     private let layers: [KeyboardLayer] = [.letters, .symbols, .extraSymbols]
@@ -10,7 +10,7 @@ final class StaggeredRowsTests: XCTestCase {
     private func options(staggered: Bool = true, umlautKeys: Bool = true, email: Bool = false,
                          language: KeyboardLanguage = .german, numberRow: Bool = false) -> LayoutOptions {
         LayoutOptions(needsGlobeKey: false, isEmailOrURL: email, language: language,
-                      germanUmlautKeys: umlautKeys, staggeredRows: staggered, numberRow: numberRow)
+                      germanUmlautKeys: umlautKeys, arrangement: staggered ? .staggered : .grid, numberRow: numberRow)
     }
 
     private func geometry(_ layer: KeyboardLayer = .letters, _ options: LayoutOptions) -> KeyboardGeometry {
@@ -87,10 +87,15 @@ final class StaggeredRowsTests: XCTestCase {
         XCTAssertNotNil(KeyMap(geometry: geometry(.letters, options())))
     }
 
-    func testSettingIsOffByDefault() {
-        let settings = KeyboardSettings(defaults: UserDefaults(suiteName: "staggered-tests-\(UUID())")!)
-        XCTAssertFalse(settings.staggeredRows)
-        settings.staggeredRows = true
-        XCTAssertTrue(settings.staggeredRows)
+    func testGridIsTheDefaultAndTheEarlierSwitchStillCounts() {
+        let defaults = UserDefaults(suiteName: "arrangement-tests-\(UUID())")!
+        let settings = KeyboardSettings(defaults: defaults)
+        XCTAssertEqual(settings.keyArrangement, .grid)
+        defaults.set(true, forKey: "staggeredRows")
+        XCTAssertEqual(settings.keyArrangement, .staggered)
+        for arrangement in KeyArrangement.allCases {
+            settings.keyArrangement = arrangement
+            XCTAssertEqual(settings.keyArrangement, arrangement)
+        }
     }
 }

@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 
 /// Offsets the rows of a layout against each other like on an ordinary keyboard
-/// (`LayoutOptions.staggeredRows`). No key is added or removed: ü/ö/ä, comma and period stay
+/// (`KeyArrangement.staggered`). No key is added or removed: ü/ö/ä, comma and period stay
 /// where the layout family puts them.
 enum StaggeredArrangement {
     /// How far the home row sits to the right of the top row, in letter keys.

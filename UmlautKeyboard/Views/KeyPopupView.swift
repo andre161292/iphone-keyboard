@@ -15,6 +15,8 @@ final class KeyPopupView: UIView {
     private var isExpanded = false
     private var optionWidth: CGFloat = 0
     private var bubbleRect: CGRect = .zero
+    /// A honeycomb key ends in a point this far below `keyFrame`; the outline covers it too.
+    private var keyTip: CGFloat = 0
     private var isShowing = false
 
     /// Option that is drawn as a gear instead of text (the settings entry on the period key).
@@ -86,7 +88,8 @@ final class KeyPopupView: UIView {
     }
 
     /// Shows a single magnified character above `keyFrame` (coordinates in the superview).
-    func showPreview(text: String, keyFrame: CGRect, in container: CGRect) {
+    func showPreview(text: String, keyFrame: CGRect, keyTip: CGFloat = 0, in container: CGRect) {
+        self.keyTip = keyTip
         isExpanded = false
         self.keyFrame = keyFrame
         options = [text]
@@ -104,8 +107,9 @@ final class KeyPopupView: UIView {
     /// Shows alternates in a row; `preferLeft` puts the extra options toward the left edge for keys on the right side.
     /// With `lowerRowCount` only that many stay in the row next to the key and the rest form a
     /// second one above; both start at the key.
-    func showAlternates(_ alternates: [String], keyFrame: CGRect, in container: CGRect, preferLeft: Bool,
+    func showAlternates(_ alternates: [String], keyFrame: CGRect, keyTip: CGFloat = 0, in container: CGRect, preferLeft: Bool,
                         lowerRowCount: Int? = nil) {
+        self.keyTip = keyTip
         isExpanded = true
         self.keyFrame = keyFrame
         options = alternates
@@ -277,10 +281,16 @@ final class KeyPopupView: UIView {
         if stemLeft > stemRight { stemLeft = stemRight }
         path.addLine(to: CGPoint(x: stemRight + shoulder, y: stemTop))
         path.addQuadCurve(to: CGPoint(x: stemRight, y: stemTop + 8), controlPoint: CGPoint(x: stemRight, y: stemTop))
-        path.addLine(to: CGPoint(x: k.maxX, y: k.maxY - kr))
-        path.addQuadCurve(to: CGPoint(x: k.maxX - kr, y: k.maxY), controlPoint: CGPoint(x: k.maxX, y: k.maxY))
-        path.addLine(to: CGPoint(x: k.minX + kr, y: k.maxY))
-        path.addQuadCurve(to: CGPoint(x: k.minX, y: k.maxY - kr), controlPoint: CGPoint(x: k.minX, y: k.maxY))
+        if keyTip > 0 {
+            path.addLine(to: CGPoint(x: k.maxX, y: k.maxY))
+            path.addLine(to: CGPoint(x: k.midX, y: k.maxY + keyTip))
+            path.addLine(to: CGPoint(x: k.minX, y: k.maxY))
+        } else {
+            path.addLine(to: CGPoint(x: k.maxX, y: k.maxY - kr))
+            path.addQuadCurve(to: CGPoint(x: k.maxX - kr, y: k.maxY), controlPoint: CGPoint(x: k.maxX, y: k.maxY))
+            path.addLine(to: CGPoint(x: k.minX + kr, y: k.maxY))
+            path.addQuadCurve(to: CGPoint(x: k.minX, y: k.maxY - kr), controlPoint: CGPoint(x: k.minX, y: k.maxY))
+        }
         path.addLine(to: CGPoint(x: stemLeft, y: stemTop + 8))
         path.addQuadCurve(to: CGPoint(x: stemLeft - shoulder, y: stemTop), controlPoint: CGPoint(x: stemLeft, y: stemTop))
         path.addLine(to: CGPoint(x: b.minX + r, y: stemTop))
