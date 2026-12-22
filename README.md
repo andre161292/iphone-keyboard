@@ -257,7 +257,8 @@ typo forms (`dont`, `thats`) so autocorrect can fix them.
 Keyboard extensions are killed around 60–70 MB. Measured on the iOS 26 simulator (Release):
 17.6 MB before the engine, 31.6 MB with the 137k-word lexicon loaded, about 43 MB while typing
 and swiping. The lexicon is flat arrays only (no string-keyed dictionaries), the loader works on raw
-UTF-8 bytes, and the emoji panel is created on first use. Only one language's lexicon is resident
+UTF-8 bytes, and the emoji panel is created on first use. Its list (`emoji.txt`, built by
+`scripts/build_emoji.py` from Unicode's data) marks emoji that not every supported iOS has; they appear once the system can draw them. Only one language's lexicon is resident
 at a time; switching languages swaps it. The extension logs these numbers under the
 `de.codext.umlaut.keyboard` subsystem (`log stream --predicate 'subsystem == "de.codext.umlaut.keyboard"'`).
 

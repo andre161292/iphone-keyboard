@@ -63,6 +63,12 @@ final class SettingsStore: ObservableObject {
     /// Staggered rows: a narrower shift key, y right below s.
     @Published var compactShift = false { didSet { write { settings.compactShift = compactShift } } }
 
+    // MARK: Emoji
+
+    @Published var emojiScrollsHorizontally = true { didSet { write { settings.emojiScrollsHorizontally = emojiScrollsHorizontally } } }
+    @Published var emojiFavourites: EmojiFavourites = .mostUsed { didSet { write { settings.emojiFavourites = emojiFavourites } } }
+    @Published var emojiCombining = true { didSet { write { settings.emojiCombining = emojiCombining } } }
+
     /// The user's own places for symbols, per language.
     @Published private(set) var symbols: [KeyboardLanguage: SymbolConfiguration] = [:]
 
@@ -203,6 +209,9 @@ final class SettingsStore: ObservableObject {
         numberRow = settings.numberRow
         emojiKey = settings.emojiKey
         compactShift = settings.compactShift
+        emojiScrollsHorizontally = settings.emojiScrollsHorizontally
+        emojiFavourites = settings.emojiFavourites
+        emojiCombining = settings.emojiCombining
         symbols = Dictionary(uniqueKeysWithValues: KeyboardLanguage.allCases.map { ($0, settings.symbols(for: $0)) })
         clipboardHistory = settings.clipboardHistory
         clipboardRetention = settings.clipboardRetention

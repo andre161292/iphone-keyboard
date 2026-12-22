@@ -127,6 +127,21 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle("Seitlich blättern", isOn: $settings.emojiScrollsHorizontally)
+                    .accessibilityIdentifier("emoji-horizontal")
+                Picker("Favoriten", selection: $settings.emojiFavourites) {
+                    ForEach(EmojiFavourites.allCases) { Text($0.title).tag($0) }
+                }
+                .accessibilityIdentifier("emoji-favourites")
+                Toggle("Emojis kombinieren", isOn: $settings.emojiCombining)
+                    .accessibilityIdentifier("emoji-combining")
+            } header: {
+                Text("Emoji-Auswahl")
+            } footer: {
+                Text("Ausgeschaltet blätterst du von oben nach unten. Die Favoriten stehen immer am Anfang. Hautfarben erscheinen, wenn du ein Emoji hältst; die gewählte merkt sich die Tastatur. Beim Kombinieren fügst du mehrere Emojis zu einem zusammen, zum Beispiel ❤️ und 🔥 zu ❤️‍🔥.")
+            }
+
+            Section {
                 Toggle("Tastenvorschau", isOn: $settings.keyPreview)
                 Toggle("Wischspur anzeigen", isOn: $settings.swipeTrail)
                 Toggle("Haptik", isOn: $settings.haptics)

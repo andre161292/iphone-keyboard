@@ -143,7 +143,7 @@ public final class KeyboardSettings: @unchecked Sendable {
             Keys.haptics: true, Keys.sound: true, Keys.swipeTrail: true, Keys.learnWords: true,
             Keys.theme: Theme.system.rawValue, Keys.accent: Accent.blue.rawValue, Keys.keySize: KeySize.regular.rawValue,
             Keys.longPressNumbers: true, Keys.longPressDelay: Self.defaultLongPressDelay, Keys.commaKey: true, Keys.emojiOnCommaKey: true, Keys.smartHitTargets: true, Keys.adaptiveTapMap: true, Keys.returnToLetters: true, Keys.onboardingDone: false,
-            Keys.germanUmlautKeys: true, Keys.numberRow: false, Keys.emojiKey: false, Keys.compactShift: false, Keys.splitKeyboard: true,
+            Keys.germanUmlautKeys: true, Keys.numberRow: false, Keys.emojiKey: false, Keys.compactShift: false, Keys.emojiScrollsHorizontally: true, Keys.emojiCombining: true, Keys.splitKeyboard: true,
             Keys.clipboardHistory: false, Keys.clipboardRetention: ClipboardRetention.day.rawValue,
             Keys.enabledLanguages: [KeyboardLanguage.default.rawValue], Keys.currentLanguage: KeyboardLanguage.default.rawValue,
         ])
@@ -181,6 +181,13 @@ public final class KeyboardSettings: @unchecked Sendable {
         static let emojiKey = "emojiKey"
         static let compactShift = "compactShift"
         static let symbols = "symbols."
+        static let emojiScrollsHorizontally = "emojiScrollsHorizontally"
+        static let emojiFavourites = "emojiFavourites"
+        static let emojiCombining = "emojiCombining"
+        static let emojiUsage = "emojiUsage"
+        static let emojiTones = "emojiTones"
+        /// The last 32 picked, from before they were counted.
+        static let recentEmoji = "recentEmoji"
         static let splitKeyboard = "splitKeyboard"
         static let aiEnabled = "aiEnabled"
         static let aiDefaultModel = "aiDefaultModel"
@@ -259,6 +266,26 @@ public final class KeyboardSettings: @unchecked Sendable {
     public func setSymbols(_ symbols: SymbolConfiguration, for language: KeyboardLanguage) {
         let key = Keys.symbols + language.rawValue
         if symbols.isEmpty { defaults.removeObject(forKey: key) } else if let data = try? JSONEncoder().encode(symbols) { defaults.set(data, forKey: key) }
+    }
+    /// The emoji panel scrolls sideways like Apple's instead of up and down.
+    public var emojiScrollsHorizontally: Bool { get { defaults.bool(forKey: Keys.emojiScrollsHorizontally) } set { defaults.set(newValue, forKey: Keys.emojiScrollsHorizontally) } }
+    /// The emoji panel has a button to join several emoji into one.
+    public var emojiCombining: Bool { get { defaults.bool(forKey: Keys.emojiCombining) } set { defaults.set(newValue, forKey: Keys.emojiCombining) } }
+    public var emojiFavourites: EmojiFavourites {
+        get { defaults.string(forKey: Keys.emojiFavourites).flatMap { EmojiFavourites(rawValue: $0) } ?? .mostUsed }
+        set { defaults.set(newValue.rawValue, forKey: Keys.emojiFavourites) }
+    }
+    public var emojiUsage: EmojiUsage {
+        get {
+            defaults.data(forKey: Keys.emojiUsage).flatMap { try? JSONDecoder().decode(EmojiUsage.self, from: $0) }
+                ?? EmojiUsage(recent: defaults.stringArray(forKey: Keys.recentEmoji) ?? [])
+        }
+        set { if let data = try? JSONEncoder().encode(newValue) { defaults.set(data, forKey: Keys.emojiUsage) } }
+    }
+    /// The skin tone last picked for an emoji, by its form without one.
+    public var emojiTones: [String: String] {
+        get { defaults.dictionary(forKey: Keys.emojiTones) as? [String: String] ?? [:] }
+        set { defaults.set(newValue, forKey: Keys.emojiTones) }
     }
     /// Splits the keys into two halves on a wide foldable display (iPhone Duo held sideways),
     /// one under each thumb and none on the fold.

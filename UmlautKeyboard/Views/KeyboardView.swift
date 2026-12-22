@@ -17,6 +17,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     /// Created on first use: the colour-emoji font and collection view cost tens of MB.
     private(set) var emojiPanel: EmojiPanelView?
     weak var emojiDelegate: EmojiPanelDelegate?
+    private let settings: KeyboardSettings
     /// Created on first use, like the emoji panel.
     private(set) var clipboardPanel: ClipboardPanelView?
     weak var clipboardDelegate: ClipboardPanelDelegate?
@@ -30,7 +31,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     var isEmojiVisible = false {
         didSet {
             if isEmojiVisible, emojiPanel == nil {
-                let panel = EmojiPanelView(theme: theme)
+                let panel = EmojiPanelView(theme: theme, settings: settings)
                 panel.delegate = emojiDelegate
                 panel.frame = bounds
                 addSubview(panel)
@@ -77,8 +78,9 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         suggestionBar.isHidden = covered
     }
 
-    init(theme: KeyboardTheme, feedback: Feedback) {
+    init(theme: KeyboardTheme, feedback: Feedback, settings: KeyboardSettings = .shared) {
         self.theme = theme
+        self.settings = settings
         suggestionBar = SuggestionBarView(theme: theme)
         grid = KeyGridView(theme: theme, feedback: feedback)
         super.init(frame: .zero)

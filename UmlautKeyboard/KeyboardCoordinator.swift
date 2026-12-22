@@ -69,7 +69,7 @@ final class KeyboardCoordinator: NSObject {
         feedback = Feedback(settings: settings)
         ai = AIAssistant(settings: settings)
         let theme = KeyboardTheme.current(traits: traits, settings: settings)
-        view = KeyboardView(theme: theme, feedback: feedback)
+        view = KeyboardView(theme: theme, feedback: feedback, settings: settings)
         // An engine for another language is of no use; wait for the provider instead.
         input = InputController(engine: engine?.language == language ? engine : nil, settings: settings, proxy: proxy, tapMap: tapMap)
         input.language = language
