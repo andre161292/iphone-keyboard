@@ -723,6 +723,31 @@ final class KeyPopupShapeTests: XCTestCase {
         XCTAssertLessThan(lower.y + lower.height, key.minY + 53)
     }
 
+    /// A full hold list on a key in the middle: the first option stays under the finger, and every
+    /// other one can be reached.
+    func testLongRowKeepsTheFirstOptionOverTheKey() {
+        let list = (1...SymbolConfiguration.maxHoldCount).map(String.init)
+        for width in [CGFloat(375), 402] {
+            let container = CGRect(x: 0, y: -32, width: width, height: 248)
+            for (midX, preferLeft) in [(width / 2 + 2, true), (width / 2 - 2, false), (width - 20, true), (20, false)] {
+                let key = CGRect(x: midX - 14, y: 8, width: 28, height: 42)
+                let popup = makePopup()
+                popup.showAlternates(list, keyFrame: key, in: container, preferLeft: preferLeft)
+                XCTAssertEqual(popup.selectedOption, "1")
+                for dx in [CGFloat(-3), 0, 3] {
+                    popup.select(at: CGPoint(x: key.midX + dx, y: key.midY))
+                    XCTAssertEqual(popup.selectedOption, "1", "\(width) \(midX) \(dx)")
+                }
+                var seen = Set<String>()
+                for x in stride(from: CGFloat(0), to: width, by: 3) {
+                    popup.select(at: CGPoint(x: x, y: key.midY))
+                    popup.selectedOption.map { _ = seen.insert($0) }
+                }
+                XCTAssertEqual(seen, Set(list))
+            }
+        }
+    }
+
     func testPreviewOutlineDoesNotDoubleBack() {
         let container = CGRect(x: 0, y: 0, width: 390, height: 216)
         for x in [CGFloat(0), 3, 180, 355, 358] {

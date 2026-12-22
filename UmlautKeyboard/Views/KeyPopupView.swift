@@ -122,6 +122,8 @@ final class KeyPopupView: UIView {
         // selected first has to stay under the finger.
         let reach = preferLeft ? keyFrame.maxX - container.minX : container.maxX - keyFrame.minX
         optionWidth = min(optionWidth, max((reach - pad - 2) / CGFloat(columnCount), 24))
+        // What still doesn't fit on that side goes to the other side of the key, nearest first.
+        let fitting = hasTwoRows ? columnCount : min(max(Int((reach - pad - 2) / optionWidth + 0.001), 1), columnCount)
         let w = optionWidth * CGFloat(columnCount) + pad * 2
         var (y, h) = Self.bubbleSpan(for: keyFrame, in: container)
         let fontSize = min(24, h * 0.5)
@@ -131,9 +133,13 @@ final class KeyPopupView: UIView {
             h += second
         }
         // The cell nearest the key lines up with the key itself, so the stem grows straight out of it.
-        var x = preferLeft ? keyFrame.maxX + pad - w : keyFrame.minX - pad
+        var x = preferLeft ? keyFrame.maxX - pad - optionWidth * CGFloat(fitting) : keyFrame.minX - pad - optionWidth * CGFloat(columnCount - fitting)
         x = min(max(x, container.minX + 2), container.maxX - w - 2)
-        if preferLeft {
+        if fitting < columnCount {
+            let near = Array(alternates.prefix(fitting)), far = Array(alternates.dropFirst(fitting))
+            options = preferLeft ? Array(near.reversed()) + far : Array(far.reversed()) + near
+            selectedIndex = preferLeft ? fitting - 1 : far.count
+        } else if preferLeft {
             options = Array(alternates.prefix(lowerCount).reversed()) + Array(alternates.dropFirst(lowerCount).reversed())
             selectedIndex = lowerCount - 1
         }

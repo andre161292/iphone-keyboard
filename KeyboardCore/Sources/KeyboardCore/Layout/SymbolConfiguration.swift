@@ -10,7 +10,8 @@ public struct SymbolConfiguration: Codable, Hashable, Sendable {
     public struct Slot: Hashable, Sendable {
         public enum Page: String, CaseIterable, Sendable {
             case letters
-            /// The top letters while the number row is on: they need no digits then.
+            /// The letters while the number row is on. The top ones need no digits then, and since any
+            /// two letters can trade symbols, none can be shared with the other mode.
             case lettersBelowDigits
             case symbols
             case extraSymbols
@@ -29,7 +30,7 @@ public struct SymbolConfiguration: Codable, Hashable, Sendable {
         init?(key: Key, row: Int, layer: KeyboardLayer, numberRow: Bool) {
             guard row < 3, !key.isFunction, key.character != nil else { return nil }
             switch layer {
-            case .letters where key.isLetter: page = numberRow && row == 0 ? .lettersBelowDigits : .letters
+            case .letters where key.isLetter: page = numberRow ? .lettersBelowDigits : .letters
             case .symbols: page = .symbols
             case .extraSymbols: page = .extraSymbols
             default: return nil

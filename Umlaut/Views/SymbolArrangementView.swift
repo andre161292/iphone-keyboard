@@ -69,6 +69,7 @@ struct SymbolArrangementView: View {
             }
         }
         .background(Color(.systemGroupedBackground))
+        .background(ContentSwipeBackDisabler())
         .navigationTitle("Sonderzeichen")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: layer) { _, _ in selection = nil; replacesKey = false }
@@ -91,7 +92,7 @@ struct SymbolArrangementView: View {
             Label("Tippe auf eine Taste, um sie zu ändern.", systemImage: "hand.tap")
             Label("Ziehe eine Taste auf eine andere, um ihre Zeichen zu tauschen.", systemImage: "arrow.left.arrow.right")
         } footer: {
-            Text("Bei Buchstaben tauschen nur die kleinen Zeichen den Platz, Akzente bleiben. Auf den Symbolseiten tauschen die ganzen Tasten. Ein Punkt oben links zeigt, dass ein Zeichen auf mehreren Tasten liegt.")
+            Text("Bei Buchstaben tauschen nur die kleinen Zeichen den Platz, Akzente bleiben. Auf den Symbolseiten tauschen die ganzen Tasten. Ein Punkt oben links zeigt, dass ein Zeichen auf mehreren Tasten liegt. Mit und ohne Zahlenreihe haben die Buchstaben eigene Belegungen.")
         }
     }
 
@@ -260,8 +261,31 @@ struct SymbolArrangementView: View {
     }
 
     private func places(_ slots: [SymbolConfiguration.Slot]) -> String {
-        slots.compactMap { editor.key(at: $0)?.label }.map { layer == .letters ? $0.uppercased() : $0 }.joined(separator: ", ")
+        slots.compactMap { editor.label(at: $0) }.map { layer == .letters ? $0.uppercased() : $0 }.joined(separator: ", ")
     }
+}
+
+/// Since iOS 26 a swipe to the right anywhere in a page goes back, which would take over dragging a
+/// key to the right. Off while this is on screen; the swipe from the screen's edge stays.
+private struct ContentSwipeBackDisabler: UIViewControllerRepresentable {
+    final class Controller: UIViewController {
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            setSwipeBack(enabled: false)
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            setSwipeBack(enabled: true)
+        }
+
+        private func setSwipeBack(enabled: Bool) {
+            if #available(iOS 26.0, *) { navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = enabled }
+        }
+    }
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
 }
 
 /// A symbol on a small tile; `note` says which keys have it already.

@@ -51,6 +51,25 @@ public struct SymbolEditor: Sendable {
         keys(in: Self.layer(of: slot), configuration: SymbolConfiguration()).first { $0.slot == slot }?.key
     }
 
+    /// The keys of a layer that can't be changed but type a symbol: the bottom row and the digits
+    /// above the letters.
+    private func fixedKeys(in layer: KeyboardLayer) -> [(slot: Slot, key: Key)] {
+        let page: Slot.Page
+        switch layer {
+        case .symbols: page = .symbols
+        case .extraSymbols: page = .extraSymbols
+        default: page = options.numberRow ? .lettersBelowDigits : .letters
+        }
+        let changeable = Set(slots(in: layer).map { $0.keyID })
+        return layout(for: layer).allKeys.compactMap { key in
+            guard key.character != nil, !key.isFunction, !changeable.contains(key.id) else { return nil }
+            return (Slot(page: page, keyID: key.id), key)
+        }
+    }
+
+    /// What the key at `slot` types, the fixed keys in `uses` included.
+    public func label(at slot: Slot) -> String? { layout(for: Self.layer(of: slot)).allKeys.first { $0.id == slot.keyID }?.label }
+
     public func isChanged(_ slot: Slot) -> Bool { !configuration[slot].isEmpty }
 
     public static func layer(of slot: Slot) -> KeyboardLayer {
@@ -64,12 +83,18 @@ public struct SymbolEditor: Sendable {
     /// The layers whose symbols are compared with those of `layer`.
     private static func area(of layer: KeyboardLayer) -> [KeyboardLayer] { layer == .letters ? [.letters] : [.symbols, .extraSymbols] }
 
-    /// Every symbol in the area of `layer` with the keys it is on, typed or on a hold.
+    /// Every symbol in the area of `layer` with the keys it is on, typed or on a hold. Of the fixed
+    /// keys next to the letters and of the comma only what they type counts: the bubble of the
+    /// period repeats most symbols on purpose.
     public func uses(around layer: KeyboardLayer) -> [String: [Slot]] {
         var result: [String: [Slot]] = [:]
         for l in Self.area(of: layer) {
             for (slot, key) in keys(in: l, configuration: configuration) {
                 for symbol in (key.isLetter ? [] : [key.label]) + key.hold where result[symbol]?.last != slot { result[symbol, default: []].append(slot) }
+            }
+            for (slot, key) in fixedKeys(in: l) {
+                let hold = l == .letters || key.id == LayoutParts.comma.id ? [] : key.hold
+                for symbol in [key.label] + hold { result[symbol, default: []].append(slot) }
             }
         }
         return result
@@ -86,7 +111,7 @@ public struct SymbolEditor: Sendable {
     public func repeatedSlots(around layer: KeyboardLayer) -> Set<Slot> {
         var bySymbol: [String: [Slot]] = [:]
         for l in Self.area(of: layer) {
-            for (slot, key) in keys(in: l, configuration: configuration) {
+            for (slot, key) in keys(in: l, configuration: configuration) + fixedKeys(in: l) {
                 if let symbol = Self.mainSymbol(of: key) { bySymbol[symbol, default: []].append(slot) }
             }
         }

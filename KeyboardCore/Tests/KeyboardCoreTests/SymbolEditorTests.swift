@@ -20,7 +20,7 @@ final class SymbolEditorTests: XCTestCase {
             for numberRow in [true, false] {
                 let e = editor(numberRow: numberRow, arrangement: arrangement)
                 XCTAssertEqual(e.slots(in: .letters).map(\.keyID).joined(), "qwertzuiopüasdfghjklöäyxcvbnm")
-                XCTAssertEqual(Set(e.slots(in: .letters).prefix(11).map(\.page)), [numberRow ? .lettersBelowDigits : .letters])
+                XCTAssertEqual(Set(e.slots(in: .letters).map(\.page)), [numberRow ? .lettersBelowDigits : .letters])
                 XCTAssertEqual(e.slots(in: .symbols).count, 27)
                 XCTAssertEqual(e.slots(in: .extraSymbols).count, 27)
                 XCTAssertTrue(e.slots(in: .digits).isEmpty)
@@ -72,6 +72,28 @@ final class SymbolEditorTests: XCTestCase {
         XCTAssertEqual(hold(e, letter("ü")), "(")
         e.swap(letter("k"), symbol("€"))
         XCTAssertEqual(hold(e, letter("k")), "", "not across layers")
+    }
+
+    /// With and without the number row the letters have arrangements of their own: a swap in one
+    /// must not take a symbol away in the other.
+    func testSwapWithTheNumberRowLeavesTheOtherModeAlone() {
+        var e = editor(numberRow: true)
+        e.swap(Slot(page: .lettersBelowDigits, keyID: "a"), Slot(page: .lettersBelowDigits, keyID: "q"))
+        XCTAssertEqual(e.key(at: Slot(page: .lettersBelowDigits, keyID: "a"))?.holdHint, "%")
+        XCTAssertEqual(e.key(at: Slot(page: .lettersBelowDigits, keyID: "q"))?.holdHint, "@")
+        let without = SymbolEditor(options: LayoutOptions(needsGlobeKey: false), configuration: e.configuration)
+        XCTAssertEqual(without.key(at: letter("a"))?.holdHint, "@")
+        XCTAssertEqual(without.key(at: letter("q"))?.holdHint, "1")
+    }
+
+    func testFixedKeysCountAsUsed() {
+        var e = editor()
+        for symbol in [",", ".", "<", ">", "≤", "…"] { XCTAssertNotNil(e.uses(around: .symbols)[symbol], symbol) }
+        XCTAssertEqual(e.uses(around: .letters)[","]?.compactMap { e.label(at: $0) }, [","])
+        XCTAssertNil(e.uses(around: .letters)["1"]?.first { e.label(at: $0) == "1" })
+        XCTAssertNotNil(editor(numberRow: true).uses(around: .letters)["1"])
+        e.setCharacter(",", at: symbol("@"))
+        XCTAssertTrue(e.repeatedSlots(around: .symbols).contains(symbol("@")))
     }
 
     func testSwappingAndReplacingSymbolKeys() {
