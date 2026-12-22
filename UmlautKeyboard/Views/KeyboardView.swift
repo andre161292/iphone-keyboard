@@ -4,7 +4,8 @@ import KeyboardCore
 /// Root view of the extension: suggestion strip on top, key grid below, the emoji, clipboard
 /// and AI panels as overlays.
 ///
-/// The view is transparent so the system's keyboard material shows through, and it respects the
+/// The view is all but transparent (see `KeyboardTheme.touchableBackground`) so the system's
+/// keyboard material shows through, and it respects the
 /// safe area: keys stay above the home indicator and clear of the notch in landscape.
 final class KeyboardView: UIView, UIInputViewAudioFeedback {
     /// `UIDevice.playInputClick()` only clicks while an input view on screen says it wants the
@@ -82,7 +83,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         grid = KeyGridView(theme: theme, feedback: feedback)
         super.init(frame: .zero)
         clipsToBounds = false
-        backgroundColor = .clear
+        backgroundColor = theme.touchableBackground
         addSubview(suggestionBar)
         addSubview(grid)
     }
@@ -91,6 +92,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
 
     func apply(theme: KeyboardTheme) {
         self.theme = theme
+        backgroundColor = theme.touchableBackground
         suggestionBar.apply(theme: theme)
         grid.apply(theme: theme)
         emojiPanel?.apply(theme: theme)

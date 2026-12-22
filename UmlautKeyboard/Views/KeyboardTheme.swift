@@ -77,6 +77,11 @@ struct KeyboardTheme {
         }
     }
 
+    /// Fill behind the keys. iOS drops touches on fully transparent points of a keyboard
+    /// extension before any view is asked, so with a clear background every gap between the caps
+    /// was dead. This one can't be told apart from the backdrop but counts as drawn.
+    var touchableBackground: UIColor { backdropFallback.withAlphaComponent(0.02) }
+
     /// Text colour on top of the accent colour.
     var onAccent: UIColor { .white }
 

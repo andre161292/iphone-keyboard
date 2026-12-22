@@ -101,6 +101,17 @@ final class KeyboardViewHitTests: XCTestCase {
         }
     }
 
+    /// The sweep above runs inside the app. In the extension iOS also drops touches on fully
+    /// transparent points, so the view behind the keys has to draw something everywhere.
+    func testGapsBetweenTheKeysAreNotFullyTransparent() {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let settings = KeyboardSettings(defaults: UserDefaults(suiteName: "kbview-tests-\(UUID())")!)
+            view.apply(theme: KeyboardTheme.current(traits: UITraitCollection(userInterfaceStyle: style), settings: settings))
+            XCTAssertGreaterThanOrEqual(view.backgroundColor?.cgColor.alpha ?? 0, 0.01)
+            XCTAssertLessThan(view.backgroundColor?.cgColor.alpha ?? 1, 0.05, "the system's material still shows through")
+        }
+    }
+
     func testSuggestionBarKeepsItsTouches() {
         let hit = view.hitTest(CGPoint(x: 195, y: suggestions / 2), with: nil)
         XCTAssertFalse(hit === view.grid, "a tap on the suggestion strip must not type a key")

@@ -90,7 +90,8 @@ Touch handling (`KeyGridView`) is built so that no tap is ever lost or reordered
 commits the pending key first (two-thumb rollover, resolved on the layout that key may have
 switched to), taps behind a glide in flight are queued and typed after it, a touch the system
 cancels a moment after it landed is typed anyway, a thumb that skids over the space bar types a
-space unless the cursor actually moved, the strip below the bottom row and the side insets belong
+space unless the cursor actually moved, the gaps between the caps are filled just enough for iOS to
+deliver touches there (it drops them on fully transparent points of an extension), the strip below the bottom row and the side insets belong
 to the nearest key, and the extension turns off the screen-edge gesture gates' touch delay
 (`delaysTouchesBegan`), which otherwise holds back the keys along the edges. A key event never
 reads the host document and hands the suggestion search to a background queue; the caps only
