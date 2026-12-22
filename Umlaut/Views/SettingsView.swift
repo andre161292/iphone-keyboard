@@ -143,7 +143,8 @@ struct SettingsView: View {
                                 germanUmlautKeys: settings.germanUmlautKeys,
                                 arrangement: settings.keyArrangement,
                                 numberRow: settings.numberRow,
-                                emojiKey: settings.emojiKey)
+                                emojiKey: settings.emojiKey,
+                                compactShift: settings.compactShift)
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                     .listRowBackground(Color.clear)
                     .animation(.easeInOut(duration: 0.25), value: settings.keySize)

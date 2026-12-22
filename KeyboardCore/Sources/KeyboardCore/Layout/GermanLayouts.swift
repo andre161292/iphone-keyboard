@@ -7,7 +7,7 @@ public enum KeyboardLayouts {
         var result = familyLayout(for: layer, options: options)
         switch options.arrangement {
         case .grid: break
-        case .staggered: result = StaggeredArrangement.apply(to: result)
+        case .staggered: result = StaggeredArrangement.apply(to: result, compactShift: options.compactShift)
         case .honeycomb: return HoneycombArrangement.apply(to: result, numberRow: options.numberRow)
         }
         if options.numberRow, layer == .letters { result = addingNumberRow(to: result) }

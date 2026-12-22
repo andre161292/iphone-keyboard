@@ -75,6 +75,28 @@ final class StaggeredRowsTests: XCTestCase {
         }
     }
 
+    /// `compactShift`: the bottom letters stand right below the home row, y under s to m under k.
+    func testCompactShiftPutsYBelowS() throws {
+        for (language, umlautKeys, numberRow) in [(KeyboardLanguage.german, true, false), (.german, true, true), (.german, false, false), (.english, true, false)] {
+            var o = options(umlautKeys: umlautKeys, language: language, numberRow: numberRow)
+            let centred = KeyboardLayouts.letters(options: o)
+            o.compactShift = true
+            let g = geometry(.letters, o)
+            for (lower, upper) in zip(language == .german ? "yxcvbnm" : "zxcvbnm", "sdfghjk") {
+                XCTAssertEqual(try frame(String(lower), in: g).midX, try frame(String(upper), in: g).midX, accuracy: 0.5, "\(language) \(lower)")
+            }
+            let shift = try frame("shift", in: g), backspace = try frame("backspace", in: g)
+            XCTAssertEqual(shift.minX, 3, accuracy: 0.5)
+            XCTAssertEqual(backspace.maxX, size.width - 3, accuracy: 0.5)
+            XCTAssertGreaterThan(shift.width, g.unitWidth, "still wider than a letter")
+            XCTAssertEqual(g.layout.rows.map { $0.keys.map(\.id) }, centred.rows.map { $0.keys.map(\.id) })
+        }
+        var symbols = options()
+        symbols.compactShift = true
+        XCTAssertEqual(KeyboardLayouts.layout(for: .symbols, options: symbols), KeyboardLayouts.layout(for: .symbols, options: options()))
+        XCTAssertFalse(KeyboardSettings(defaults: UserDefaults(suiteName: "compact-shift-\(UUID())")!).compactShift)
+    }
+
     func testNoDeadZonesAndSwipingFindsEveryLetter() {
         for layer in layers {
             let g = geometry(layer, options())

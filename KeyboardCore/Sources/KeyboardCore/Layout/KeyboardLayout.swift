@@ -167,12 +167,15 @@ public struct LayoutOptions: Hashable, Sendable {
     /// Adds an emoji key between the comma (or "@") key and the space bar, whatever a hold on
     /// the comma key does. It replaces the emoji key next to the layer switch.
     public var emojiKeyAfterComma: Bool
+    /// Staggered rows only: a narrower shift key, so that y sits right below s.
+    public var compactShift: Bool
 
     public init(needsGlobeKey: Bool = true, showsEmojiKey: Bool = true, isEmailOrURL: Bool = false,
                 showsCommaKey: Bool = true, emojiOnCommaKey: Bool = true,
                 language: KeyboardLanguage = .default, showsLanguageName: Bool = false,
                 germanUmlautKeys: Bool = true, arrangement: KeyArrangement = .grid,
-                numberRow: Bool = false, emojiKeyAfterComma: Bool = false) {
+                numberRow: Bool = false, emojiKeyAfterComma: Bool = false,
+                compactShift: Bool = false) {
         self.needsGlobeKey = needsGlobeKey
         self.showsEmojiKey = showsEmojiKey
         self.isEmailOrURL = isEmailOrURL
@@ -184,5 +187,6 @@ public struct LayoutOptions: Hashable, Sendable {
         self.arrangement = arrangement
         self.numberRow = numberRow
         self.emojiKeyAfterComma = emojiKeyAfterComma
+        self.compactShift = compactShift
     }
 }

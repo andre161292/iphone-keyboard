@@ -141,7 +141,7 @@ public final class KeyboardSettings: @unchecked Sendable {
             Keys.haptics: true, Keys.sound: true, Keys.swipeTrail: true, Keys.learnWords: true,
             Keys.theme: Theme.system.rawValue, Keys.accent: Accent.blue.rawValue, Keys.keySize: KeySize.regular.rawValue,
             Keys.longPressNumbers: true, Keys.commaKey: true, Keys.emojiOnCommaKey: true, Keys.smartHitTargets: true, Keys.adaptiveTapMap: true, Keys.justinMode: false, Keys.onboardingDone: false,
-            Keys.germanUmlautKeys: true, Keys.numberRow: false, Keys.emojiKey: false, Keys.splitKeyboard: true,
+            Keys.germanUmlautKeys: true, Keys.numberRow: false, Keys.emojiKey: false, Keys.compactShift: false, Keys.splitKeyboard: true,
             Keys.clipboardHistory: false, Keys.clipboardRetention: ClipboardRetention.day.rawValue,
             Keys.enabledLanguages: [KeyboardLanguage.default.rawValue], Keys.currentLanguage: KeyboardLanguage.default.rawValue,
         ])
@@ -176,6 +176,7 @@ public final class KeyboardSettings: @unchecked Sendable {
         static let staggeredRows = "staggeredRows"
         static let numberRow = "numberRow"
         static let emojiKey = "emojiKey"
+        static let compactShift = "compactShift"
         static let splitKeyboard = "splitKeyboard"
         static let aiEnabled = "aiEnabled"
         static let aiDefaultModel = "aiDefaultModel"
@@ -228,6 +229,8 @@ public final class KeyboardSettings: @unchecked Sendable {
     public var numberRow: Bool { get { defaults.bool(forKey: Keys.numberRow) } set { defaults.set(newValue, forKey: Keys.numberRow) } }
     /// An emoji key of its own to the right of the comma key.
     public var emojiKey: Bool { get { defaults.bool(forKey: Keys.emojiKey) } set { defaults.set(newValue, forKey: Keys.emojiKey) } }
+    /// Staggered rows only: a narrower shift key, so that y sits right below s.
+    public var compactShift: Bool { get { defaults.bool(forKey: Keys.compactShift) } set { defaults.set(newValue, forKey: Keys.compactShift) } }
     /// Splits the keys into two halves on a wide foldable display (iPhone Duo held sideways),
     /// one under each thumb and none on the fold.
     public var splitKeyboard: Bool { get { defaults.bool(forKey: Keys.splitKeyboard) } set { defaults.set(newValue, forKey: Keys.splitKeyboard) } }

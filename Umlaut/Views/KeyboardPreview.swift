@@ -26,6 +26,7 @@ struct KeyboardPreview: View {
     var arrangement: KeyArrangement = .grid
     var numberRow = false
     var emojiKey = false
+    var compactShift = false
 
     @Environment(\.colorScheme) private var environmentScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -42,7 +43,7 @@ struct KeyboardPreview: View {
                                                        language: language, showsLanguageName: showsLanguageName,
                                                        germanUmlautKeys: germanUmlautKeys,
                                                        arrangement: arrangement, numberRow: numberRow,
-                                                       emojiKeyAfterComma: emojiKey))
+                                                       emojiKeyAfterComma: emojiKey, compactShift: compactShift))
     }
 
     private var isDark: Bool { (scheme ?? environmentScheme) == .dark }

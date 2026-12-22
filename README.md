@@ -174,7 +174,7 @@ keeps working meanwhile, suggestions return once the engine is there. Adding a l
 with `KeyboardSettings.germanUmlautKeys` off – „Umlaut-Tasten“ in the app – the letters layer is
 10/9/7 wide like QWERTY and ü/ö/ä sit first in the hold bubble of u/o/a; with
 `KeyboardSettings.keyArrangement` („Tastenanordnung“) `StaggeredArrangement` offsets the home row by half a
-key and sets shift and backspace apart, and `HoneycombArrangement` / `HoneycombGeometry` turn the keys into
+key and sets shift and backspace apart (`compactShift` narrows shift so that y sits right below s), and `HoneycombArrangement` / `HoneycombGeometry` turn the keys into
 interlocking hexagons, wide keys following the same zigzag, where the nearest cap takes a touch; `numberRow` adds 1 … 0 above the letters),
 `EnglishLayouts` the QWERTY layers (10/9/7 letters, umlauts on long-press, `$` on the symbol layer);
 `LayoutParts` holds what they share (function keys, digit and punctuation rows, number pads, bottom

@@ -12,6 +12,11 @@ struct KeyArrangementView: View {
             VStack(spacing: 24) {
                 ForEach(KeyArrangement.allCases) { arrangement in
                     option(arrangement, detail: detail(for: arrangement))
+                    // Without the umlaut keys y sits below s anyway.
+                    if arrangement == .staggered, settings.keyArrangement == .staggered,
+                       settings.isEnabled(.german), settings.germanUmlautKeys {
+                        compactShiftToggle
+                    }
                 }
             }
             .padding(20)
@@ -21,6 +26,20 @@ struct KeyArrangementView: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Tastenanordnung")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var compactShiftToggle: some View {
+        Toggle(isOn: $settings.compactShift.animation(.snappy)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Schmale Umschalttaste")
+                Text("Y steht direkt unter S, X unter D und so weiter. ⌫ wird dafür breiter.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityIdentifier("compact-shift")
     }
 
     private func detail(for arrangement: KeyArrangement) -> String {
@@ -50,7 +69,8 @@ struct KeyArrangementView: View {
                                 germanUmlautKeys: settings.germanUmlautKeys,
                                 arrangement: arrangement,
                                 numberRow: settings.numberRow,
-                                emojiKey: settings.emojiKey)
+                                emojiKey: settings.emojiKey,
+                                compactShift: settings.compactShift)
                     .overlay {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .strokeBorder(settings.accent.color, lineWidth: isSelected ? 3 : 0)

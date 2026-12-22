@@ -58,6 +58,8 @@ final class SettingsStore: ObservableObject {
     @Published var numberRow = false { didSet { write { settings.numberRow = numberRow } } }
     /// An emoji key to the right of the comma key.
     @Published var emojiKey = false { didSet { write { settings.emojiKey = emojiKey } } }
+    /// Staggered rows: a narrower shift key, y right below s.
+    @Published var compactShift = false { didSet { write { settings.compactShift = compactShift } } }
 
     func isEnabled(_ language: KeyboardLanguage) -> Bool { enabledLanguages.contains(language) }
 
@@ -189,6 +191,7 @@ final class SettingsStore: ObservableObject {
         keyArrangement = settings.keyArrangement
         numberRow = settings.numberRow
         emojiKey = settings.emojiKey
+        compactShift = settings.compactShift
         clipboardHistory = settings.clipboardHistory
         clipboardRetention = settings.clipboardRetention
         aiEnabled = settings.aiEnabled

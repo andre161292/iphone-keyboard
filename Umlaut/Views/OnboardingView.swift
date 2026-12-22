@@ -47,7 +47,8 @@ struct OnboardingView: View {
                             animatesTrail: true,
                             arrangement: settings.keyArrangement,
                             numberRow: settings.numberRow,
-                            emojiKey: settings.emojiKey)
+                            emojiKey: settings.emojiKey,
+                            compactShift: settings.compactShift)
                 .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
                 .padding(.top, 4)
         }
