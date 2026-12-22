@@ -44,7 +44,9 @@ struct OnboardingView: View {
             KeyboardPreview(accent: settings.accent,
                             keySize: settings.keySize,
                             trail: .hallo,
-                            animatesTrail: true)
+                            animatesTrail: true,
+                            staggeredRows: settings.staggeredRows,
+                            numberRow: settings.numberRow)
                 .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
                 .padding(.top, 4)
         }

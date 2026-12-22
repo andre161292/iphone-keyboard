@@ -170,7 +170,9 @@ keeps working meanwhile, suggestions return once the engine is there. Adding a l
 
 **Layout** – `GermanLayouts` defines the QWERTZ layers (letters with ü/ö/ä keys, ß on long-press s;
 with `KeyboardSettings.germanUmlautKeys` off – „Umlaut-Tasten“ in the app – the letters layer is
-10/9/7 wide like QWERTY and ü/ö/ä sit first in the hold bubble of u/o/a),
+10/9/7 wide like QWERTY and ü/ö/ä sit first in the hold bubble of u/o/a; with
+`KeyboardSettings.staggeredRows` on – „Tastenanordnung › Versetzt“ – `StaggeredArrangement` offsets the
+home row by half a key and sets shift and backspace apart; `numberRow` adds 1 … 0 above the letters),
 `EnglishLayouts` the QWERTY layers (10/9/7 letters, umlauts on long-press, `$` on the symbol layer);
 `LayoutParts` holds what they share (function keys, digit and punctuation rows, number pads, bottom
 row). `KeyboardGeometry` places keys for any size; `KeyMap` exposes letter centres to the engines. The

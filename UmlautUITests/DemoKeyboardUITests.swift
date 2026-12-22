@@ -48,7 +48,7 @@ final class DemoKeyboardUITests: XCTestCase {
         sleep(2)   // engine load + keyboard animation
         shot("01-keyboard")
 
-        // Mirrors KeyboardMetrics for a tall phone in portrait (216 pt keys + 44 pt suggestion strip);
+        // Mirrors KeyboardMetrics for a tall phone in portrait (216 pt keys; the strip height cancels out);
         // the grid's position comes from the live "q" key so the safe-area strip below doesn't matter.
         let heights = (keys: CGFloat(216), suggestions: CGFloat(44))
         let letters = GermanLayouts.letters(options: LayoutOptions(needsGlobeKey: false, showsEmojiKey: true, isEmailOrURL: false))

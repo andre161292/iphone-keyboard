@@ -92,16 +92,19 @@ public struct KeyboardGeometry: Hashable, Sendable {
             let spaceWidth = hasSpace ? max(unit, usableWidth - fixedTotal - insets) : 0
             let rowWidth = fixedTotal + spaceWidth + insets
             // Rows framed by function keys fill the width, the slack widening those two keys.
-            let flankExtra = row.stretchesFlankKeys && !hasSpace && row.keys.count > 2
-                ? max(0, usableWidth - rowWidth) / 2 : 0
-            var x = metrics.sideInset + (usableWidth - rowWidth - flankExtra * 2) / 2 + row.leadingInset * (unit + horizontalGap)
+            let slack = !hasSpace && row.keys.count > 2 ? max(0, usableWidth - rowWidth) / 2 : 0
+            // … or the gaps next to them.
+            let flankGap = row.spreadsFlankKeys ? slack : 0
+            let flankExtra = row.stretchesFlankKeys && !row.spreadsFlankKeys ? slack : 0
+            var x = metrics.sideInset + (usableWidth - rowWidth - (flankExtra + flankGap) * 2) / 2 + row.leadingInset * (unit + horizontalGap)
 
             var placed: [(key: Key, cap: CGRect)] = []
             for (i, key) in row.keys.enumerated() {
                 let isFlank = i == 0 || i == row.keys.count - 1
                 let w = key.action == .space ? spaceWidth : fixedWidths[i] + (isFlank ? flankExtra : 0)
+                if i == row.keys.count - 1 { x += flankGap }
                 placed.append((key, CGRect(x: x, y: y, width: w, height: rh)))
-                x += w + horizontalGap
+                x += w + horizontalGap + (i == 0 ? flankGap : 0)
             }
             if splitGap > 0 {
                 placed = Self.split(placed, at: metrics.sideInset + usableWidth / 2, gap: splitGap,

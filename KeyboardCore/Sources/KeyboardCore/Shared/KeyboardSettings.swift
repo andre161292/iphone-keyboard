@@ -8,14 +8,19 @@ public final class KeyboardSettings: @unchecked Sendable {
     /// Sideloading tools re-sign under the user's own team, which needs a group of its own
     /// (`<group>.<TEAMID>`): see `resolveAppGroup`.
     public static let appGroup: String = {
-        let configured = Bundle.main.object(forInfoDictionaryKey: "UmlautAppGroup") as? String
-            ?? "group.de.codext.umlaut"
         return KeyboardSettings.resolveAppGroup(
-            configured: configured,
+            configured: configuredAppGroup,
             granted: Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
             bundleIdentifier: Bundle.main.bundleIdentifier,
             isAccessible: { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil })
     }()
+
+    /// The group named by the build, whether or not this install may use it.
+    private static let configuredAppGroup = Bundle.main.object(forInfoDictionaryKey: "UmlautAppGroup") as? String
+        ?? "group.de.codext.umlaut"
+
+    /// Whether this process is the keyboard extension rather than the app.
+    static let isExtension = Bundle.main.bundleURL.pathExtension == "appex"
 
     /// The app group this process may really use.
     ///
@@ -34,7 +39,38 @@ public final class KeyboardSettings: @unchecked Sendable {
         return derived
     }
 
-    public static let shared = KeyboardSettings(defaults: UserDefaults(suiteName: appGroup) ?? .standard)
+    public static let shared: KeyboardSettings = {
+        let defaults = UserDefaults(suiteName: appGroup) ?? .standard
+        // Both steps look at what is really stored, so they come before the defaults are
+        // registered: those count as present in every `UserDefaults` of the process.
+        if appGroup != configuredAppGroup, !isExtension, let old = UserDefaults(suiteName: configuredAppGroup) {
+            moveValues(from: old, to: defaults)
+        }
+        keepClipboardHistoryInUse(defaults, hasChoice: defaults.object(forKey: Keys.clipboardHistory) != nil,
+                                  wasUsed: ClipboardHistory.hasStoredIndex(appGroup: appGroup))
+        return KeyboardSettings(defaults: defaults)
+    }()
+
+    /// Moves what the app stored before it found the group it was granted (iloader): it wrote to
+    /// the configured group's name then, which stayed private to the app. Values already in
+    /// `new` win. Nothing stays behind, least of all an API key in plain text; `AIKeyStore`
+    /// moves that one on to the keychain.
+    static func moveValues(from old: UserDefaults, to new: UserDefaults) {
+        // Both see the same system-wide values; only the difference was stored in `old`.
+        let present = Set(new.dictionaryRepresentation().keys)
+        for (key, value) in old.dictionaryRepresentation() where !present.contains(key) {
+            new.set(value, forKey: key)
+            old.removeObject(forKey: key)
+        }
+        for provider in AIProvider.allCases { old.removeObject(forKey: AIKeyStore.plainPrefix + provider.rawValue) }
+    }
+
+    /// The clipboard history used to be on by default. Whoever used it without ever touching the
+    /// switch keeps it; a stored choice is left alone.
+    static func keepClipboardHistoryInUse(_ defaults: UserDefaults, hasChoice: Bool, wasUsed: Bool) {
+        guard wasUsed, !hasChoice else { return }
+        defaults.set(true, forKey: Keys.clipboardHistory)
+    }
 
     public enum Theme: String, CaseIterable, Sendable, Identifiable {
         case system, light, dark
@@ -105,7 +141,7 @@ public final class KeyboardSettings: @unchecked Sendable {
             Keys.haptics: true, Keys.sound: true, Keys.swipeTrail: true, Keys.learnWords: true,
             Keys.theme: Theme.system.rawValue, Keys.accent: Accent.blue.rawValue, Keys.keySize: KeySize.regular.rawValue,
             Keys.longPressNumbers: true, Keys.commaKey: true, Keys.emojiOnCommaKey: true, Keys.smartHitTargets: true, Keys.adaptiveTapMap: true, Keys.justinMode: false, Keys.onboardingDone: false,
-            Keys.germanUmlautKeys: true, Keys.splitKeyboard: true,
+            Keys.germanUmlautKeys: true, Keys.staggeredRows: false, Keys.numberRow: false, Keys.splitKeyboard: true,
             Keys.clipboardHistory: false, Keys.clipboardRetention: ClipboardRetention.day.rawValue,
             Keys.enabledLanguages: [KeyboardLanguage.default.rawValue], Keys.currentLanguage: KeyboardLanguage.default.rawValue,
         ])
@@ -135,6 +171,8 @@ public final class KeyboardSettings: @unchecked Sendable {
         static let justinMode = "justinMode"
         static let onboardingDone = "onboardingDone"
         static let germanUmlautKeys = "germanUmlautKeys"
+        static let staggeredRows = "staggeredRows"
+        static let numberRow = "numberRow"
         static let splitKeyboard = "splitKeyboard"
         static let aiEnabled = "aiEnabled"
         static let aiDefaultModel = "aiDefaultModel"
@@ -175,6 +213,11 @@ public final class KeyboardSettings: @unchecked Sendable {
     /// The German layout shows ü/ö/ä as keys of their own. Off, it has ten keys per row like the
     /// English one and the umlauts are reached by holding u/o/a (ß stays on s).
     public var germanUmlautKeys: Bool { get { defaults.bool(forKey: Keys.germanUmlautKeys) } set { defaults.set(newValue, forKey: Keys.germanUmlautKeys) } }
+    /// The letter rows are offset against each other instead of forming an even grid
+    /// (see `LayoutOptions.staggeredRows`).
+    public var staggeredRows: Bool { get { defaults.bool(forKey: Keys.staggeredRows) } set { defaults.set(newValue, forKey: Keys.staggeredRows) } }
+    /// A row of digits above the letters; the keyboard grows by it.
+    public var numberRow: Bool { get { defaults.bool(forKey: Keys.numberRow) } set { defaults.set(newValue, forKey: Keys.numberRow) } }
     /// Splits the keys into two halves on a wide foldable display (iPhone Duo held sideways),
     /// one under each thumb and none on the fold.
     public var splitKeyboard: Bool { get { defaults.bool(forKey: Keys.splitKeyboard) } set { defaults.set(newValue, forKey: Keys.splitKeyboard) } }

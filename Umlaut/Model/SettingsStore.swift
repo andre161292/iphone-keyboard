@@ -52,6 +52,11 @@ final class SettingsStore: ObservableObject {
     /// ü/ö/ä as keys of their own on the German layout; off, they sit on a hold of u/o/a.
     @Published var germanUmlautKeys = true { didSet { write { settings.germanUmlautKeys = germanUmlautKeys } } }
 
+    /// Letter rows offset against each other instead of an even grid.
+    @Published var staggeredRows = false { didSet { write { settings.staggeredRows = staggeredRows } } }
+    /// Digits above the letters.
+    @Published var numberRow = false { didSet { write { settings.numberRow = numberRow } } }
+
     func isEnabled(_ language: KeyboardLanguage) -> Bool { enabledLanguages.contains(language) }
 
     /// Switches a language on or off; the last enabled language cannot be switched off.
@@ -70,7 +75,15 @@ final class SettingsStore: ObservableObject {
     // MARK: Zwischenablage
 
     /// The keyboard keeps what was copied and offers it again behind the strip's clipboard button.
-    @Published var clipboardHistory = false { didSet { write { settings.clipboardHistory = clipboardHistory } } }
+    @Published var clipboardHistory = false {
+        didSet {
+            write {
+                // What was copied while the history was off stays out of it.
+                if clipboardHistory, !oldValue { settings.clipboardChangeCount = UIPasteboard.general.changeCount }
+                settings.clipboardHistory = clipboardHistory
+            }
+        }
+    }
     @Published var clipboardRetention: ClipboardRetention = .day { didSet { write { settings.clipboardRetention = clipboardRetention } } }
 
     // MARK: KI
@@ -115,6 +128,8 @@ final class SettingsStore: ObservableObject {
     func refreshAIKeys() {
         aiKeys.invalidateCache()
         aiConfiguredProviders = Set(aiKeys.configuredProviders)
+        // Reading may have found a key of an earlier version that the keychain refuses.
+        if aiKeys.droppedPlainKey { aiKeyStorageFailed = true }
     }
 
     /// One line for the settings list: off, not set up, or the default model.
@@ -169,6 +184,8 @@ final class SettingsStore: ObservableObject {
         enabledLanguages = settings.enabledLanguages
         currentLanguage = settings.currentLanguage
         germanUmlautKeys = settings.germanUmlautKeys
+        staggeredRows = settings.staggeredRows
+        numberRow = settings.numberRow
         clipboardHistory = settings.clipboardHistory
         clipboardRetention = settings.clipboardRetention
         aiEnabled = settings.aiEnabled

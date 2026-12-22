@@ -89,12 +89,17 @@ public struct KeyRow: Hashable, Sendable {
     /// leftover widens the two flanking keys, instead of centring the row and leaving margins at
     /// the edges or empty space next to those keys.
     public var stretchesFlankKeys: Bool
+    /// Same rows with staggered keys: the flanking keys sit at the edges with their own width, and
+    /// the leftover becomes a wider gap next to each. Wins over `stretchesFlankKeys`.
+    public var spreadsFlankKeys: Bool
 
-    public init(_ keys: [Key], leadingInset: CGFloat = 0, trailingInset: CGFloat = 0, stretchesFlankKeys: Bool = false) {
+    public init(_ keys: [Key], leadingInset: CGFloat = 0, trailingInset: CGFloat = 0, stretchesFlankKeys: Bool = false,
+                spreadsFlankKeys: Bool = false) {
         self.keys = keys
         self.leadingInset = leadingInset
         self.trailingInset = trailingInset
         self.stretchesFlankKeys = stretchesFlankKeys
+        self.spreadsFlankKeys = spreadsFlankKeys
     }
 }
 
@@ -132,11 +137,17 @@ public struct LayoutOptions: Hashable, Sendable {
     /// German letters layer with ü/ö/ä as keys of their own (eleven per row). Off, the German
     /// layout has ten keys per row like QWERTY and the umlauts sit on a hold of u/o/a.
     public var germanUmlautKeys: Bool
+    /// Offsets the letter rows by half a key and sets shift and backspace apart, like on an
+    /// ordinary keyboard, instead of the even grid. The keys themselves stay the same.
+    public var staggeredRows: Bool
+    /// Adds a row 1 … 0 above the letters. The other layers have their digits anyway.
+    public var numberRow: Bool
 
     public init(needsGlobeKey: Bool = true, showsEmojiKey: Bool = true, isEmailOrURL: Bool = false,
                 showsCommaKey: Bool = true, emojiOnCommaKey: Bool = true,
                 language: KeyboardLanguage = .default, showsLanguageName: Bool = false,
-                germanUmlautKeys: Bool = true) {
+                germanUmlautKeys: Bool = true, staggeredRows: Bool = false,
+                numberRow: Bool = false) {
         self.needsGlobeKey = needsGlobeKey
         self.showsEmojiKey = showsEmojiKey
         self.isEmailOrURL = isEmailOrURL
@@ -145,5 +156,7 @@ public struct LayoutOptions: Hashable, Sendable {
         self.language = language
         self.showsLanguageName = showsLanguageName
         self.germanUmlautKeys = germanUmlautKeys
+        self.staggeredRows = staggeredRows
+        self.numberRow = numberRow
     }
 }

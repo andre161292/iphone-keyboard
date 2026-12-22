@@ -106,14 +106,26 @@ public final class ClipboardHistory: @unchecked Sendable {
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             try? directory.setResourceValues(values)
+            Self.protectExistingFiles(in: directory)
         }
         load()
     }
 
     /// The history shared between the app and the keyboard extension.
     public static func shared(appGroup: String) -> ClipboardHistory {
-        let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
-        return ClipboardHistory(directory: container?.appendingPathComponent("clipboard", isDirectory: true))
+        ClipboardHistory(directory: sharedDirectory(appGroup: appGroup))
+    }
+
+    private static func sharedDirectory(appGroup: String) -> URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
+            .appendingPathComponent("clipboard", isDirectory: true)
+    }
+
+    /// Whether anything was ever recorded: the index is only written with the first entry.
+    static func hasStoredIndex(appGroup: String) -> Bool {
+        sharedDirectory(appGroup: appGroup).map {
+            FileManager.default.fileExists(atPath: $0.appendingPathComponent("index.json").path)
+        } ?? false
     }
 
     private var indexURL: URL? { directory?.appendingPathComponent("index.json") }
@@ -315,6 +327,23 @@ public final class ClipboardHistory: @unchecked Sendable {
         return [.atomic, .completeFileProtection]
 #else
         return .atomic
+#endif
+    }
+
+    /// Files written by earlier versions get the protection of `writingOptions` too. The
+    /// directory is marked last, so this runs once, and again if a file could not be changed
+    /// (locked device).
+    private static func protectExistingFiles(in directory: URL) {
+#if os(iOS)
+        let files = FileManager.default
+        let current = (try? files.attributesOfItem(atPath: directory.path))?[.protectionKey] as? FileProtectionType
+        guard current != .complete else { return }
+        let paths = (files.enumerator(at: directory, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).map(\.path)
+        do {
+            for path in paths + [directory.path] {
+                try files.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: path)
+            }
+        } catch {}
 #endif
     }
 

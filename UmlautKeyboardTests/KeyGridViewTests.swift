@@ -648,6 +648,22 @@ final class KeyPopupShapeTests: XCTestCase {
         assertOutlineIsWellFormed(popup, "alternates on a wide key")
     }
 
+    /// Under the short strip of iOS 26 the bubble of a top-row key reaches down over the key
+    /// instead of shrinking below the size of the key's own letter.
+    func testTopRowBubbleStaysLargeUnderAShortStrip() {
+        let container = CGRect(x: 0, y: -32, width: 390, height: 248)
+        let key = CGRect(x: 40, y: 8, width: 32, height: 42)
+        let span = KeyPopupView.bubbleSpan(for: key, in: container)
+        XCTAssertGreaterThanOrEqual(span.height, 42)
+        XCTAssertGreaterThanOrEqual(span.y, container.minY)
+        let popup = makePopup()
+        popup.showPreview(text: "w", keyFrame: key, in: container)
+        assertOutlineIsWellFormed(popup, "preview over the key")
+        // A row further down has all the room it wants and keeps clear of its key.
+        let lower = KeyPopupView.bubbleSpan(for: key.offsetBy(dx: 0, dy: 53), in: container)
+        XCTAssertLessThan(lower.y + lower.height, key.minY + 53)
+    }
+
     func testPreviewOutlineDoesNotDoubleBack() {
         let container = CGRect(x: 0, y: 0, width: 390, height: 216)
         for x in [CGFloat(0), 3, 180, 355, 358] {

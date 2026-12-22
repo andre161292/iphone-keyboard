@@ -4,6 +4,19 @@ import CoreGraphics
 /// Picks the layout family for the language in `options`.
 public enum KeyboardLayouts {
     public static func layout(for layer: KeyboardLayer, options: LayoutOptions = LayoutOptions()) -> KeyboardLayout {
+        var result = familyLayout(for: layer, options: options)
+        if options.staggeredRows { result = StaggeredArrangement.apply(to: result) }
+        if options.numberRow, layer == .letters { result = addingNumberRow(to: result) }
+        return result
+    }
+
+    /// The ten digits span the whole width, also above eleven columns.
+    private static func addingNumberRow(to layout: KeyboardLayout) -> KeyboardLayout {
+        let digits = LayoutParts.digitRow.map { $0.resized(layout.columns / CGFloat(LayoutParts.digitRow.count)) }
+        return KeyboardLayout(layer: layout.layer, rows: [KeyRow(digits)] + layout.rows, columns: layout.columns)
+    }
+
+    private static func familyLayout(for layer: KeyboardLayer, options: LayoutOptions) -> KeyboardLayout {
         switch options.language {
         case .german: return GermanLayouts.layout(for: layer, options: options)
         case .english: return EnglishLayouts.layout(for: layer, options: options)
@@ -253,6 +266,11 @@ public enum GermanLayouts {
 extension Key {
     func renamed(_ newID: String) -> Key {
         Key(id: newID, action: action, label: label, alternates: alternates, width: width,
+            isLetter: isLetter, isFunction: isFunction, symbolName: symbolName, longPressAction: longPressAction)
+    }
+
+    func resized(_ newWidth: CGFloat) -> Key {
+        Key(id: id, action: action, label: label, alternates: alternates, width: newWidth,
             isLetter: isLetter, isFunction: isFunction, symbolName: symbolName, longPressAction: longPressAction)
     }
 

@@ -294,7 +294,8 @@ final class KeyboardCoordinator: NSObject {
         self.traits = traits
         self.screenSize = screenSize
         isPhoneIdiom = traits.userInterfaceIdiom == .phone
-        let h = KeyboardMetrics.heights(for: traits, screenSize: screenSize, keySize: settings.keySize)
+        let h = KeyboardMetrics.heights(for: traits, screenSize: screenSize, keySize: settings.keySize,
+                                         numberRow: settings.numberRow)
         view.suggestionHeight = h.suggestions
         view.apply(theme: KeyboardTheme.current(traits: traits, settings: settings, appearance: keyboardAppearance))
         refreshLayoutOptions()
@@ -320,7 +321,9 @@ final class KeyboardCoordinator: NSObject {
                                     isEmailOrURL: input.traits.isEmailOrURL, showsCommaKey: settings.commaKey,
                                     emojiOnCommaKey: settings.emojiOnCommaKey,
                                     language: language, showsLanguageName: settings.hasMultipleLanguages,
-                                    germanUmlautKeys: settings.germanUmlautKeys)
+                                    germanUmlautKeys: settings.germanUmlautKeys,
+                                    staggeredRows: settings.staggeredRows,
+                                    numberRow: settings.numberRow)
         // Called after every keystroke (the host reports each edit back); only a real change
         // is worth a layout pass.
         guard options != layoutOptions || lastOptions == nil else { return }

@@ -58,12 +58,19 @@ final class KeyPopupView: UIView {
     /// Gap between the bubble and the key it grows out of.
     private static let stemHeight: CGFloat = 7
 
-    /// A little taller than the key, but never above `container`'s top: the keyboard cannot draw
-    /// above its own view, so a top-row bubble on a tall keyboard gets shorter instead of clipped.
-    private static func bubbleHeight(for keyFrame: CGRect, in container: CGRect) -> CGFloat {
+    /// How far a bubble without enough room above may reach down over its key. The outline covers
+    /// the key anyway, so nothing more is hidden, and the stem still has room to form.
+    private static let maxKeyOverlap: CGFloat = 12
+
+    /// Where the bubble sits vertically: a little taller than the key, but never above
+    /// `container`'s top, because the keyboard cannot draw above its own view. In the top row it
+    /// first moves down over the key and only then gets shorter.
+    static func bubbleSpan(for keyFrame: CGRect, in container: CGRect) -> (y: CGFloat, height: CGFloat) {
         let wanted = keyFrame.height * 1.15
         let room = keyFrame.minY - stemHeight - (container.minY + 2)
-        return max(min(wanted, room), min(wanted, 30))
+        let height = max(min(wanted, room + maxKeyOverlap), min(wanted, 30))
+        let overlap = min(max(height - room, 0), maxKeyOverlap)
+        return (keyFrame.minY - stemHeight + overlap - height, height)
     }
 
     /// Shows a single magnified character above `keyFrame` (coordinates in the superview).
@@ -73,10 +80,10 @@ final class KeyPopupView: UIView {
         options = [text]
         selectedIndex = 0
         let w = max(keyFrame.width * 1.6, 48)
-        let h = Self.bubbleHeight(for: keyFrame, in: container)
+        let (y, h) = Self.bubbleSpan(for: keyFrame, in: container)
         var x = keyFrame.midX - w / 2
         x = min(max(x, container.minX + 2), container.maxX - w - 2)
-        bubbleRect = CGRect(x: x, y: keyFrame.minY - h - Self.stemHeight, width: w, height: h)
+        bubbleRect = CGRect(x: x, y: y, width: w, height: h)
         rebuildLabels(fontSize: min(34, h * 0.62))
         layoutBubble()
         present()
@@ -91,7 +98,7 @@ final class KeyPopupView: UIView {
         optionWidth = max(keyFrame.width * 1.1, 38)
         let pad = Self.sidePadding
         let w = optionWidth * CGFloat(alternates.count) + pad * 2
-        let h = Self.bubbleHeight(for: keyFrame, in: container)
+        let (y, h) = Self.bubbleSpan(for: keyFrame, in: container)
         // The cell nearest the key lines up with the key itself, so the stem grows straight out of it.
         var x = preferLeft ? keyFrame.maxX + pad - w : keyFrame.minX - pad
         x = min(max(x, container.minX + 2), container.maxX - w - 2)
@@ -99,7 +106,7 @@ final class KeyPopupView: UIView {
             options = alternates.reversed()
             selectedIndex = options.count - 1
         }
-        bubbleRect = CGRect(x: x, y: keyFrame.minY - h - Self.stemHeight, width: w, height: h)
+        bubbleRect = CGRect(x: x, y: y, width: w, height: h)
         rebuildLabels(fontSize: min(24, h * 0.5))
         layoutBubble()
         present()

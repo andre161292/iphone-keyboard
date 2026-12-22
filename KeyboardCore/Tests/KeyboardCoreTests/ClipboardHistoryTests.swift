@@ -137,6 +137,20 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertEqual(values.isExcludedFromBackup, true)
     }
 
+    func testHistoryInUseSurvivesTheNewDefaultButAChoiceIsKept() {
+        func isOn(hasChoice: Bool, wasUsed: Bool) -> Bool {
+            let name = "clipboard-default-\(UUID())"
+            let defaults = UserDefaults(suiteName: name)!
+            defer { defaults.removePersistentDomain(forName: name) }
+            if hasChoice { defaults.set(false, forKey: "clipboardHistory") }
+            KeyboardSettings.keepClipboardHistoryInUse(defaults, hasChoice: hasChoice, wasUsed: wasUsed)
+            return KeyboardSettings(defaults: defaults).clipboardHistory
+        }
+        XCTAssertTrue(isOn(hasChoice: false, wasUsed: true))
+        XCTAssertFalse(isOn(hasChoice: true, wasUsed: true), "switched off by the user")
+        XCTAssertFalse(isOn(hasChoice: false, wasUsed: false), "a new install")
+    }
+
     func testRetentionSetting() {
         let settings = KeyboardSettings(defaults: UserDefaults(suiteName: "clipboard-settings-\(UUID())")!)
         XCTAssertFalse(settings.clipboardHistory, "opt-in: copied passwords would end up in it")

@@ -57,6 +57,21 @@ struct SettingsView: View {
                 Text("Korrigieren, umformulieren, weiterschreiben, übersetzen und antworten – mit deinem eigenen Schlüssel von Anthropic, OpenAI oder Google.")
             }
 
+            Section {
+                NavigationLink {
+                    KeyArrangementView()
+                } label: {
+                    LabeledContent("Tastenanordnung", value: settings.staggeredRows ? "Versetzt" : "Raster")
+                }
+                .accessibilityIdentifier("key-arrangement")
+                Toggle("Zahlenreihe", isOn: $settings.numberRow)
+                    .accessibilityIdentifier("number-row")
+            } header: {
+                Text("Tasten")
+            } footer: {
+                Text("Gleichmäßiges Raster oder versetzte Reihen wie auf einer normalen Tastatur. Die Zahlenreihe zeigt 1 bis 0 über den Buchstaben und macht die Tastatur etwas höher.")
+            }
+
             if settings.isEnabled(.german) {
                 Section {
                     Toggle("Umlaut-Tasten Ü, Ö, Ä", isOn: $settings.germanUmlautKeys)
@@ -123,7 +138,9 @@ struct SettingsView: View {
                                 emojiOnCommaKey: settings.emojiOnCommaKey,
                                 language: settings.currentLanguage,
                                 showsLanguageName: settings.enabledLanguages.count > 1,
-                                germanUmlautKeys: settings.germanUmlautKeys)
+                                germanUmlautKeys: settings.germanUmlautKeys,
+                                staggeredRows: settings.staggeredRows,
+                                numberRow: settings.numberRow)
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                     .listRowBackground(Color.clear)
                     .animation(.easeInOut(duration: 0.25), value: settings.keySize)

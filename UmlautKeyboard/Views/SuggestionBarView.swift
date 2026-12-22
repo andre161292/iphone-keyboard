@@ -217,13 +217,14 @@ final class SuggestionBarView: UIView {
         let visible = max(min(suggestions.count, buttons.count), 1)
         let w = wordArea.width / CGFloat(visible)
         let inset: CGFloat = 4
-        let h = bounds.height - 12
+        let pillInset: CGFloat = bounds.height < 38 ? 3 : 6
+        let h = bounds.height - pillInset * 2
         // The button covers its whole cell (full height, no gaps) so a tap anywhere near the
         // word registers; the pill inside carries the inset look.
         for (i, b) in buttons.enumerated() {
             b.frame = CGRect(x: wordArea.minX + CGFloat(min(i, visible - 1)) * w, y: 0, width: w, height: bounds.height)
             let pill = pills[i]
-            pill.frame = CGRect(x: inset, y: 6, width: max(w - inset * 2, 0), height: max(h, 0))
+            pill.frame = CGRect(x: inset, y: pillInset, width: max(w - inset * 2, 0), height: max(h, 0))
             pill.layer.cornerRadius = min(max(h, 0) / 2, 12)
         }
         for (i, d) in dividers.enumerated() {

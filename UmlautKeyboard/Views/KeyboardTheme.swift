@@ -110,7 +110,18 @@ enum KeyboardMetrics {
         return min(screenSize.width, screenSize.height) >= 600
     }
 
-    static func heights(for traits: UITraitCollection, screenSize: CGSize, keySize: KeyboardSettings.KeySize) -> (keys: CGFloat, suggestions: CGFloat) {
+    /// Since iOS 26 the system draws an empty strip of about 12 pt above every third-party
+    /// keyboard, which a keyboard can neither use nor remove. On the phone the suggestion strip is
+    /// that much shorter there, so the keys start about where Apple's do.
+    static let phoneStripHeight: CGFloat = {
+        if #available(iOS 26.0, *) { return 32 }
+        return 44
+    }()
+
+    /// `numberRow`: the keys grow by a row. Every layer gets the same height, so switching to
+    /// the symbols doesn't make the keyboard jump.
+    static func heights(for traits: UITraitCollection, screenSize: CGSize, keySize: KeyboardSettings.KeySize,
+                        numberRow: Bool = false) -> (keys: CGFloat, suggestions: CGFloat) {
         let landscape = screenSize.width > screenSize.height
         var keys: CGFloat
         var bar: CGFloat
@@ -123,11 +134,13 @@ enum KeyboardMetrics {
             bar = 46
         } else if landscape {
             keys = 162
-            bar = 38
+            bar = min(38, phoneStripHeight)
         } else {
             keys = screenSize.height >= 800 ? 216 : 206
-            bar = 44
+            bar = phoneStripHeight
         }
+        // Sideways a phone has little height to give: five flatter rows instead of a full one more.
+        if numberRow { keys += landscape && traits.userInterfaceIdiom != .pad ? 30 : keys / 4 }
         keys *= keySize.heightMultiplier
         return (keys.rounded(), bar)
     }

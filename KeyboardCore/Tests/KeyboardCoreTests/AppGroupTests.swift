@@ -29,4 +29,26 @@ final class AppGroupTests: XCTestCase {
         XCTAssertEqual(resolve(bundleID: "com.example.app", accessible: ["group.com.example.app"]), configured)
         XCTAssertEqual(resolve(bundleID: nil, accessible: []), configured)
     }
+
+    func testValuesOfTheOldGroupMoveOnceAndLeaveNoKeyBehind() {
+        let oldName = "old-group-\(UUID())", newName = "new-group-\(UUID())"
+        let old = UserDefaults(suiteName: oldName)!, new = UserDefaults(suiteName: newName)!
+        defer { old.removePersistentDomain(forName: oldName); new.removePersistentDomain(forName: newName) }
+        old.set("moved", forKey: "test.only-old")
+        old.set("old", forKey: "test.both")
+        new.set("new", forKey: "test.both")
+        old.set("sk-plain", forKey: "ai.key.openai")
+        old.set("sk-stale", forKey: "ai.key.google")
+        new.set("sk-current", forKey: "ai.key.google")
+
+        KeyboardSettings.moveValues(from: old, to: new)
+
+        XCTAssertEqual(new.string(forKey: "test.only-old"), "moved")
+        XCTAssertNil(old.object(forKey: "test.only-old"))
+        XCTAssertEqual(new.string(forKey: "test.both"), "new")
+        XCTAssertEqual(new.string(forKey: "ai.key.openai"), "sk-plain", "the key store moves it on to the keychain")
+        XCTAssertEqual(new.string(forKey: "ai.key.google"), "sk-current")
+        XCTAssertNil(old.object(forKey: "ai.key.openai"))
+        XCTAssertNil(old.object(forKey: "ai.key.google"))
+    }
 }

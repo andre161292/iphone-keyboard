@@ -15,7 +15,7 @@ public final class AIKeyStore: @unchecked Sendable {
     private var cache: [AIProvider: String?] = [:]
     /// The shared defaults, where earlier versions put a key in plain text when the keychain
     /// refused the access group (missing entitlement). Such a key is moved to the keychain when
-    /// it is next read. Only the simulator, whose unsigned builds have no entitlements, still
+    /// it is next read, or dropped (`droppedPlainKey`) when the keychain still refuses it. Only the simulator, whose unsigned builds have no entitlements, still
     /// stores keys here.
     private let plainDefaults: UserDefaults?
 
@@ -51,16 +51,25 @@ public final class AIKeyStore: @unchecked Sendable {
     public var configuredProviders: [AIProvider] { AIProvider.allCases.filter(hasKey) }
 
     /// Stores or, with nil / an empty string, removes the key. Returns false when the keychain
-    /// refused the key; it is not kept anywhere then.
+    /// refused the key; it is not kept anywhere then, and a key stored before stays in place.
     @discardableResult
     public func setKey(_ key: String?, for provider: AIProvider) -> Bool {
         let trimmed = key?.trimmingCharacters(in: .whitespacesAndNewlines)
         let value = (trimmed?.isEmpty ?? true) ? nil : trimmed
         lock.lock(); defer { lock.unlock() }
         let stored = inMemory || write(value, for: provider)
-        cache[provider] = .some(stored ? value : nil)
+        if stored {
+            cache[provider] = .some(value)
+        } else {
+            cache.removeValue(forKey: provider)     // the next read finds the key stored before
+        }
+        plainDefaults?.removeObject(forKey: Self.droppedKey)
         return stored
     }
+
+    /// A key an earlier version had stored in plain text was removed because the keychain refuses
+    /// it, so the user has to be told. Reset by the next `setKey`.
+    public var droppedPlainKey: Bool { plainDefaults?.bool(forKey: Self.droppedKey) ?? false }
 
     /// Forgets cached values so the next read sees what the other process stored.
     public func invalidateCache() {
@@ -70,7 +79,8 @@ public final class AIKeyStore: @unchecked Sendable {
 
     // MARK: Keychain
 
-    private static let plainPrefix = "ai.key."
+    static let plainPrefix = "ai.key."
+    private static let droppedKey = "ai.plainKeyDropped"
 
     private func query(_ provider: AIProvider) -> [String: Any] {
         var q: [String: Any] = [
@@ -90,14 +100,29 @@ public final class AIKeyStore: @unchecked Sendable {
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
         let status = SecItemCopyMatching(q as CFDictionary, &item)
-        if status == errSecSuccess, let data = item as? Data, let s = String(data: data, encoding: .utf8) { return s }
+        if status == errSecSuccess, let data = item as? Data, let s = String(data: data, encoding: .utf8) {
+            // A plain copy next to it is a leftover.
+            if plainDefaults?.object(forKey: Self.plainPrefix + provider.rawValue) != nil {
+                plainDefaults?.removeObject(forKey: Self.plainPrefix + provider.rawValue)
+            }
+            return s
+        }
         guard let plain = plainDefaults?.string(forKey: Self.plainPrefix + provider.rawValue) else { return nil }
 #if targetEnvironment(simulator)
         return plain
 #else
-        guard addToKeychain(plain, for: provider) else { return nil }
-        plainDefaults?.removeObject(forKey: Self.plainPrefix + provider.rawValue)
-        return plain
+        switch store(plain, for: provider) {
+        case errSecSuccess:
+            plainDefaults?.removeObject(forKey: Self.plainPrefix + provider.rawValue)
+            return plain
+        case errSecMissingEntitlement where !KeyboardSettings.isExtension:
+            // Refused for good. Only the app decides that: the keyboard may merely lack "Full Access".
+            plainDefaults?.removeObject(forKey: Self.plainPrefix + provider.rawValue)
+            plainDefaults?.set(true, forKey: Self.droppedKey)
+            return nil
+        default:
+            return nil      // e.g. before the first unlock: tried again on the next read
+        }
 #endif
     }
 
@@ -105,9 +130,11 @@ public final class AIKeyStore: @unchecked Sendable {
     /// key is where it should be.
     private func write(_ value: String?, for provider: AIProvider) -> Bool {
         plainDefaults?.removeObject(forKey: Self.plainPrefix + provider.rawValue)
-        SecItemDelete(query(provider) as CFDictionary)
-        guard let value else { return true }
-        if addToKeychain(value, for: provider) { return true }
+        guard let value else {
+            SecItemDelete(query(provider) as CFDictionary)
+            return true
+        }
+        if store(value, for: provider) == errSecSuccess { return true }
 #if targetEnvironment(simulator)
         plainDefaults?.set(value, forKey: Self.plainPrefix + provider.rawValue)
         return true
@@ -116,10 +143,15 @@ public final class AIKeyStore: @unchecked Sendable {
 #endif
     }
 
-    private func addToKeychain(_ value: String, for provider: AIProvider) -> Bool {
-        var add = query(provider)
-        add[kSecValueData as String] = Data(value.utf8)
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+    /// Changes the item in place, or adds it when there is none: a refused new key never costs
+    /// the old one.
+    private func store(_ value: String, for provider: AIProvider) -> OSStatus {
+        let attributes: [String: Any] = [
+            kSecValueData as String: Data(value.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        let status = SecItemUpdate(query(provider) as CFDictionary, attributes as CFDictionary)
+        guard status == errSecItemNotFound else { return status }
+        return SecItemAdd(query(provider).merging(attributes) { $1 } as CFDictionary, nil)
     }
 }
