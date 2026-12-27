@@ -48,14 +48,14 @@ final class EmojiMemoryTests: XCTestCase {
         let collection = try XCTUnwrap(panel.subviews.compactMap { $0 as? UICollectionView }.first)
         let end = collection.contentSize.width - collection.bounds.width
         XCTAssertGreaterThan(end, 5000)
-        var peak = opened, seen = Set<String>(), slowest = 0.0, line = ""
+        var peak = opened, seen = Set<String>(), times: [Double] = [], line = ""
         for pass in 1...3 {
             for x in stride(from: CGFloat(0), through: end, by: 100) {
                 let start = CACurrentMediaTime()
                 collection.setContentOffset(CGPoint(x: pass % 2 == 1 ? x : end - x, y: 0), animated: false)
                 collection.layoutIfNeeded()
                 CATransaction.flush()
-                slowest = max(slowest, CACurrentMediaTime() - start)
+                times.append((CACurrentMediaTime() - start) * 1000)
                 settle(0.01)
                 for case let cell as EmojiPanelView.EmojiCell in collection.visibleCells { seen.insert(cell.emoji) }
                 peak = max(peak, footprint())
@@ -63,8 +63,12 @@ final class EmojiMemoryTests: XCTestCase {
             line += String(format: ", pass %d +%.1f", pass, footprint() - opened)
         }
         XCTAssertGreaterThan(seen.count, 1700)
-        note(String(format: "%@ (%.0fx): opening +%.1f MB%@, peak +%.1f MB, %d emoji seen, slowest step %.1f ms",
-                    name, scene.screen.scale, opened - closed, line, peak - opened, seen.count, slowest * 1000))
+        note(String(format: "%@ (%.0fx): opening +%.1f MB%@, peak +%.1f MB, %d emoji seen",
+                    name, scene.screen.scale, opened - closed, line, peak - opened, seen.count))
+        let sorted = times.sorted()
+        let slowest = times.enumerated().sorted { $0.element > $1.element }.prefix(5).map { String(format: "%.0f ms (step %d)", $0.element, $0.offset) }
+        note(String(format: "  %d steps of 100 pt: median %.1f ms, 95%% under %.1f ms, slowest ", times.count, sorted[times.count / 2], sorted[times.count * 95 / 100])
+             + slowest.joined(separator: ", "))
         window.isHidden = true
         return peak - opened
     }
