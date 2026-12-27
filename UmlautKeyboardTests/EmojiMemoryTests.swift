@@ -24,7 +24,10 @@ final class EmojiMemoryTests: XCTestCase {
     }
 
     func testScrollAsPictures() throws {
-        XCTAssertNotNil(EmojiPictures(file: Self.pictures))
+        let pictures = try XCTUnwrap(EmojiPictures(file: Self.pictures))
+        let emoji = EmojiPictures.allEmoji(), start = CACurrentMediaTime()
+        for text in emoji { autoreleasepool { XCTAssertNotNil(pictures.picture(for: text), text) } }
+        note(String(format: "reading a picture: %.2f ms", (CACurrentMediaTime() - start) * 1000 / Double(emoji.count)))
         XCTAssertLessThan(try scroll(name: "pictures", file: Self.pictures), 20)
     }
 

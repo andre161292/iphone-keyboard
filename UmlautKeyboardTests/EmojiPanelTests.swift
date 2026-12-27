@@ -52,7 +52,12 @@ final class EmojiPanelTests: XCTestCase {
         try EmojiPictures.write(["😀", "❤️‍🔥"], to: file)
         let pictures = try XCTUnwrap(EmojiPictures(file: file))
         for text in ["😀", "❤️‍🔥"] {
-            XCTAssertEqual(pictures.picture(for: text)?.size, CGSize(width: EmojiPictures.side, height: EmojiPictures.side), text)
+            let image = try XCTUnwrap(pictures.picture(for: text)?.cgImage, text)
+            XCTAssertEqual(image.width, EmojiPictures.side)
+            let bytes = try XCTUnwrap(image.dataProvider?.data as Data?)
+            func alpha(_ x: Int, _ y: Int) -> UInt8 { bytes[y * image.bytesPerRow + x * 4 + 3] }
+            XCTAssertEqual(alpha(EmojiPictures.side / 2, EmojiPictures.side / 2), 255, "\(text) covers the middle")
+            XCTAssertEqual(alpha(0, 0), 0, "\(text) leaves the corner free")
         }
         XCTAssertNil(pictures.picture(for: "🍕"))
         try Data([255, 255, 255, 255, 0]).write(to: file)
