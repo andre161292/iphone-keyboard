@@ -16,6 +16,8 @@ final class EmojiSearchBar: UIView, UICollectionViewDataSource, UICollectionView
     var onHold: ((UILongPressGestureRecognizer, _ emoji: String, _ cell: CGRect) -> Void)?
     /// Whether holding the emoji offers anything.
     var hasTones: ((String) -> Bool)?
+    /// Shown instead of drawing the emoji as text.
+    var picture: ((String) -> UIImage?)?
 
     private(set) var results: [String] = []
     private var before = ""
@@ -162,8 +164,8 @@ final class EmojiSearchBar: UIView, UICollectionViewDataSource, UICollectionView
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "cell", for: indexPath) as! EmojiPanelView.EmojiCell
-        cell.label.text = results[indexPath.item]
-        cell.label.font = .systemFont(ofSize: (layout.itemSize.height * 0.84).rounded(.down))
+        let emoji = results[indexPath.item]
+        cell.show(emoji, picture: picture?(emoji), fontSize: (layout.itemSize.height * EmojiPictures.fontScale).rounded(.down))
         cell.highlightColor = theme.suggestionHighlight
         return cell
     }

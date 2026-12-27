@@ -8,11 +8,34 @@ on:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      measure:
+        description: Measure the emoji panel's memory in the simulator
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
+  emoji-memory:
+    if: inputs.measure
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Measure
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          scripts/measure_emoji_memory.sh
+
+      - name: Show results
+        if: always()
+        run: |
+          { echo '```'; cat /tmp/umlaut-emoji-memory.txt; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+
   ipa:
     runs-on: macos-26
     timeout-minutes: 45

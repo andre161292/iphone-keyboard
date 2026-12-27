@@ -514,6 +514,7 @@ extension KeyboardCoordinator {
                 self.searchInput?.textDidChangeExternally()
             }
             bar.onPick = { [weak panel] emoji in panel?.pick(emoji) }
+            bar.picture = { [weak panel] emoji in panel?.picture(for: emoji) }
             bar.hasTones = { [weak panel] emoji in panel?.hasTones(emoji) ?? false }
             bar.onHold = { [weak self, weak panel, weak bar] recognizer, emoji, cell in
                 guard let self, let panel, let bar else { return }

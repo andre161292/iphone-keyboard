@@ -64,6 +64,9 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
     private var selectedCategory = 0
     private var scrollsHorizontally = true
     private var fontSize: CGFloat = 30
+    private let picturesFile: URL?
+    /// What the cells show; until the app has drawn it they draw the emoji as text.
+    private var pictures: EmojiPictures?
     /// Where each section begins along the scroll direction, known after a layout pass.
     private var sectionStarts: [CGFloat] = []
     private var tonePicker: EmojiTonePicker?
@@ -86,8 +89,9 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
     private static let edge: CGFloat = 6
     private static let favouritesLimit = 40
 
-    init(theme: KeyboardTheme, settings: KeyboardSettings = .shared) {
+    init(theme: KeyboardTheme, settings: KeyboardSettings = .shared, picturesFile: URL? = EmojiPictures.sharedFile) {
         self.theme = theme
+        self.picturesFile = picturesFile
         self.settings = settings
         layout.minimumInteritemSpacing = 0
         layout.minimumLineSpacing = 0
@@ -126,7 +130,7 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
 
     /// Whether the system has a picture for `emoji`: one that is too new is drawn in another font
     /// (a box), or falls apart into the emoji it is joined from.
-    static func canDraw(_ emoji: String) -> Bool {
+    nonisolated static func canDraw(_ emoji: String) -> Bool {
         func measure(_ text: String) -> (width: Double, isEmoji: Bool) {
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: UIFont.systemFont(ofSize: 30)]))
             let runs = CTLineGetGlyphRuns(line) as? [CTRun] ?? []
@@ -150,6 +154,7 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
         endCombining()
         scrollsHorizontally = settings.emojiScrollsHorizontally
         tones = settings.emojiTones
+        pictures = EmojiPictures.load(picturesFile, unlessIn: pictures)
         let kind = settings.emojiFavourites
         let favourites = settings.emojiUsage.list(kind, limit: Self.favouritesLimit)
         sections = catalogue.categories.map { entry in
@@ -306,7 +311,7 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
             let rest = max(0, width - side * CGFloat(columns.count))
             layout.sectionInset = UIEdgeInsets(top: 2, left: rest / 2, bottom: 6, right: rest / 2)
         }
-        fontSize = (side * 0.84).rounded(.down)
+        fontSize = (side * EmojiPictures.fontScale).rounded(.down)
         if layout.itemSize.width != side || collection.frame != frame {
             closeTonePicker()
             layout.itemSize = CGSize(width: side, height: side)
@@ -388,6 +393,8 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
         }
         return search.emoji(matching: query, language: language, limit: 80).map { tones[$0] ?? $0 }
     }
+
+    func picture(for emoji: String) -> UIImage? { pictures?.picture(for: emoji) }
 
     func hasTones(_ emoji: String) -> Bool { catalogue.entry(for: emoji)?.tones.isEmpty == false }
 
@@ -497,8 +504,8 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "cell", for: indexPath) as! EmojiCell
-        cell.label.text = text(at: indexPath)
-        cell.label.font = .systemFont(ofSize: fontSize)
+        let emoji = text(at: indexPath)
+        cell.show(emoji, picture: picture(for: emoji), fontSize: fontSize)
         cell.highlightColor = theme.suggestionHighlight
         return cell
     }
@@ -513,17 +520,41 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) { pick(text(at: indexPath)) }
 
     final class EmojiCell: UICollectionViewCell {
-        let label = UILabel()
+        private let label = UILabel()
+        private let pictureView = UIImageView()
+        private(set) var emoji = ""
         var highlightColor: UIColor = .clear
         override init(frame: CGRect) {
             super.init(frame: frame)
             label.textAlignment = .center
             label.adjustsFontSizeToFitWidth = true
+            pictureView.contentMode = .scaleAspectFit
             contentView.addSubview(label)
+            contentView.addSubview(pictureView)
+            isAccessibilityElement = true
+            accessibilityTraits = .button
             contentView.layer.cornerRadius = 8
         }
         required init?(coder: NSCoder) { fatalError() }
-        override func layoutSubviews() { super.layoutSubviews(); label.frame = contentView.bounds }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            label.frame = contentView.bounds
+            pictureView.frame = contentView.bounds
+        }
+
+        /// Without a picture the emoji is drawn as text.
+        func show(_ emoji: String, picture: UIImage?, fontSize: CGFloat) {
+            self.emoji = emoji
+            accessibilityLabel = emoji
+            pictureView.image = picture
+            label.text = picture == nil ? emoji : nil
+            label.font = .systemFont(ofSize: fontSize)
+        }
+
+        override func prepareForReuse() {
+            super.prepareForReuse()
+            pictureView.image = nil
+        }
         override var isHighlighted: Bool { didSet { contentView.backgroundColor = isHighlighted ? highlightColor : .clear } }
     }
 

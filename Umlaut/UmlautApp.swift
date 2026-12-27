@@ -16,6 +16,7 @@ struct UmlautApp: App {
         if CommandLine.arguments.contains("--enable-clipboard-history") {
             KeyboardSettings.shared.clipboardHistory = true
         }
+        EmojiPictures.updateSharedFile()
     }
 
 

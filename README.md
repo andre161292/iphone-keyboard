@@ -254,7 +254,8 @@ typo forms (`dont`, `thats`) so autocorrect can fix them.
 
 ## Memory budget
 
-Keyboard extensions are killed around 60–70 MB. Measured on the iOS 26 simulator (Release):
+Keyboard extensions are killed when they use too much memory; the limit is not documented and depends
+on the device (on iOS 27 one was seen at 127 MB). Measured on the iOS 26 simulator (Release):
 17.6 MB before the engine, 31.6 MB with the 137k-word lexicon loaded, about 43 MB while typing
 and swiping. The lexicon is flat arrays only (no string-keyed dictionaries), the loader works on raw
 UTF-8 bytes, and the emoji panel is created on first use. Its list (`emoji.txt`, built by
@@ -263,6 +264,11 @@ UTF-8 bytes, and the emoji panel is created on first use. Its list (`emoji.txt`,
 © Unicode, Inc., under the [Unicode License](https://www.unicode.org/license.txt). Only one language's lexicon is resident
 at a time; switching languages swaps it. The extension logs these numbers under the
 `de.codext.umlaut.keyboard` subsystem (`log stream --predicate 'subsystem == "de.codext.umlaut.keyboard"'`).
+
+Text drawing keeps every emoji it has drawn in memory. So the app draws them once, on its first
+launch and after an iOS update, into a file of small pictures in the shared container
+(`EmojiPictures`), and the keyboard shows those; until then it draws text.
+`scripts/measure_emoji_memory.sh` scrolls through all emoji both ways and prints the memory used.
 
 ## Privacy
 

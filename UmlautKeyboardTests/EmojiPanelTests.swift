@@ -41,8 +41,22 @@ final class EmojiPanelTests: XCTestCase {
             let picked = try XCTUnwrap(recorder.picked.first)
             panel.refreshRecents()
             XCTAssertEqual(collection.numberOfSections, 9)
-            XCTAssertEqual((panel.collectionView(collection, cellForItemAt: IndexPath(item: 0, section: 0)) as? EmojiPanelView.EmojiCell)?.label.text, picked)
+            XCTAssertEqual((panel.collectionView(collection, cellForItemAt: IndexPath(item: 0, section: 0)) as? EmojiPanelView.EmojiCell)?.emoji, picked)
         }
+    }
+
+    func testPicturesAreReadBackAndUsed() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID())/pictures.bin")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        XCTAssertNil(EmojiPictures(file: file))
+        try EmojiPictures.write(["😀", "❤️‍🔥"], to: file)
+        let pictures = try XCTUnwrap(EmojiPictures(file: file))
+        for text in ["😀", "❤️‍🔥"] {
+            XCTAssertEqual(pictures.picture(for: text)?.size, CGSize(width: EmojiPictures.side, height: EmojiPictures.side), text)
+        }
+        XCTAssertNil(pictures.picture(for: "🍕"))
+        try Data([255, 255, 255, 255, 0]).write(to: file)
+        XCTAssertNil(EmojiPictures(file: file), "a damaged file")
     }
 
     func testCombineBarSaysWhatComesOut() {
