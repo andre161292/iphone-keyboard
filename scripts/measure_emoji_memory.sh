@@ -15,7 +15,7 @@ device=${DEVICE:-$(xcrun simctl list devices available | sed -nE 's/^ +iPhone [0
 xcrun simctl list devices | grep "$device" >> "$report"
 
 xcode() {
-  xcodebuild -project Umlaut.xcodeproj -scheme Umlaut -destination "platform=iOS Simulator,id=$device" \
+  xcodebuild -project Umlaut.xcodeproj -scheme UmlautKeyboardTests -destination "platform=iOS Simulator,id=$device" \
     -derivedDataPath build/Measure -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -quiet "$@"
 }
 

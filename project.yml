@@ -100,6 +100,16 @@ schemes:
         - UmlautKeyboardTests
         - UmlautUITests
         - package: KeyboardCore/KeyboardCoreTests
+  # Without the tests of KeyboardCore, which crash the compiler of Xcode 26.6.
+  UmlautKeyboardTests:
+    build:
+      targets:
+        Umlaut: all
+        UmlautKeyboardTests: [test]
+    test:
+      config: Debug
+      targets:
+        - UmlautKeyboardTests
   UmlautKeyboard:
     build:
       targets:
