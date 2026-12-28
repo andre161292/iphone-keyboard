@@ -98,7 +98,7 @@ struct SettingsView: View {
                 Toggle(isOn: $settings.returnToLetters) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Nach Sonderzeichen zurück zu ABC")
-                        Text("Ein Leerzeichen oder Apostroph wechselt zurück zu den Buchstaben.")
+                        Text("Ein Leerzeichen nach einem Zeichen wechselt zurück zu den Buchstaben.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

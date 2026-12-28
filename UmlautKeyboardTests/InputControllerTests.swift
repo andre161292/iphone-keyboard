@@ -275,9 +275,9 @@ final class InputControllerTests: XCTestCase {
         XCTAssertNotEqual(input.state.letterPrior?.mostLikely, "o")
     }
 
-    /// Like the system keyboard: a number or symbol typed from the 123 key and a space after it
-    /// take the keyboard back to the letters, and so does an apostrophe ("geht's").
-    func testSymbolLayerReturnsToLettersAfterSpaceOrApostrophe() {
+    /// A number or symbol typed from the 123 key and a space after it take the keyboard back to
+    /// the letters. No symbol does so by itself.
+    func testSymbolLayerReturnsToLettersOnlyAfterSpace() {
         func symbol(_ c: String) -> Key { GermanLayouts.symbols().allKeys.first { $0.action == .character(c) }! }
         type("um")
         input.handle(key: GermanLayouts.toSymbols)
@@ -291,12 +291,14 @@ final class InputControllerTests: XCTestCase {
         type("uhr")
         XCTAssertEqual(proxy.text, "Um 12 uhr")
 
-        type(" geht")
         input.handle(key: GermanLayouts.toSymbols)
-        input.handle(key: symbol("'"))
-        XCTAssertEqual(input.state.layer, .letters, "the word goes on in letters")
-        type("s")
-        XCTAssertTrue(proxy.text.hasSuffix("geht's"), proxy.text)
+        for key in GermanLayouts.symbols().allKeys {
+            guard case .character(let c) = key.action else { continue }
+            input.handle(key: key)
+            XCTAssertEqual(input.state.layer, .symbols, "\(c) leaves the symbols open")
+        }
+        input.handle(key: GermanLayouts.space)
+        XCTAssertEqual(input.state.layer, .letters)
     }
 
     /// Switched off, the symbols stay until "ABC" is tapped.

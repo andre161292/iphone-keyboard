@@ -231,8 +231,7 @@ public final class KeyboardSettings: @unchecked Sendable {
     /// The keyboard learns where this user's fingers land on each letter key and shifts the hit
     /// targets accordingly (see `TapMap`).
     public var adaptiveTapMap: Bool { get { defaults.bool(forKey: Keys.adaptiveTapMap) } set { defaults.set(newValue, forKey: Keys.adaptiveTapMap) } }
-    /// A space after a symbol, or an apostrophe, takes the keyboard from the symbols back to the
-    /// letters. Off, it stays until „ABC“ is tapped.
+    /// A space after a symbol takes the keyboard from the symbols back to the letters. Off, it stays until „ABC“ is tapped.
     public var returnToLetters: Bool { get { defaults.bool(forKey: Keys.returnToLetters) } set { defaults.set(newValue, forKey: Keys.returnToLetters) } }
     public var onboardingDone: Bool { get { defaults.bool(forKey: Keys.onboardingDone) } set { defaults.set(newValue, forKey: Keys.onboardingDone) } }
     /// The German layout shows ü/ö/ä as keys of their own. Off, it has ten keys per row like the

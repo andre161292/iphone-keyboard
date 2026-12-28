@@ -76,8 +76,8 @@ final class InputController {
 
     private var lastCommit: Commit?
     /// The symbol layers were opened from the letters with the 123 key (not by the field, like a
-    /// number field): as on the system keyboard, a space after a symbol, or an apostrophe, takes
-    /// the keyboard back to the letters.
+    /// number field): a space after a symbol takes the keyboard back to the letters. No symbol does
+    /// so by itself, so all of them behave alike.
     private var returnsToLetters = false
     private var typedOnSymbols = false
     private var autoSpacePending = false
@@ -532,7 +532,7 @@ final class InputController {
     }
 
     private func insertCharacter(_ raw: String, fromKey key: Key) {
-        defer { returnToLettersIfDone(after: raw) }
+        typedOnSymbols = state.layer != .letters
         if let quote = smartQuote(raw), quote.closes, autoSpacePending, textBefore.hasSuffix(" ") {
             // A closing quote after a glided or picked word hugs it: "Hallo “" → "Hallo“ ".
             deleteBackwardOnce()
@@ -596,16 +596,9 @@ final class InputController {
     }
 
     /// Takes the keyboard back to the letters once a symbol typed from the 123 key is followed
-    /// by a space, or right after an apostrophe (the rest of the word follows in letters), unless the
-    /// user wants to stay there.
-    private func returnToLettersIfDone(after typed: String) {
-        guard settings.returnToLetters, returnsToLetters, state.layer != .letters else { return }
-        if typed == " " {
-            guard typedOnSymbols else { return }
-        } else if typed != "'" && typed != "’" {
-            typedOnSymbols = true
-            return
-        }
+    /// by a space, unless the user wants to stay there.
+    private func returnToLettersAfterSpace() {
+        guard settings.returnToLetters, returnsToLetters, typedOnSymbols, state.layer != .letters else { return }
         returnsToLetters = false
         typedOnSymbols = false
         var s = state
@@ -616,7 +609,7 @@ final class InputController {
     }
 
     private func handleSpace() {
-        defer { returnToLettersIfDone(after: " ") }
+        defer { returnToLettersAfterSpace() }
         if autoSpacePending, textBefore.hasSuffix(" ") {
             // Space right after a swipe: the space is already there.
             autoSpacePending = false
@@ -746,7 +739,7 @@ final class InputController {
             insertCharacter(text, fromKey: key)
             return
         }
-        defer { returnToLettersIfDone(after: text) }
+        typedOnSymbols = state.layer != .letters
         if case .swipe = lastCommit { lastCommit = nil }
         autoSpacePending = false
         recordTap(text, touch: nil)
